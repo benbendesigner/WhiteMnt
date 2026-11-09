@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { CheckCircleIcon } from "lucide-react";
 import { SITE_NAME } from "@/lib/constants";
+import { team } from "@/lib/team";
+import ContactLinks from "@/components/ContactLinks";
 
 const initial: ContactState = { success: false };
 
@@ -22,8 +24,19 @@ export default function ContactPage() {
         based in New England but work with buyers around the world.
       </p>
 
+      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        {team.map((person) => (
+          <div key={person.name} className="rounded-xl border border-border bg-card p-5">
+            <p className="font-black tracking-tight text-foreground">{person.name}</p>
+            <p className="mt-0.5 text-xs font-medium text-primary">{person.title}</p>
+            <ContactLinks contacts={person.contacts} className="mt-4" />
+          </div>
+        ))}
+      </div>
+
+
       {state.success ? (
-        <div className="mt-8 rounded-xl border border-border bg-muted/30 p-8 text-center">
+        <div className="mt-10 rounded-xl border border-border bg-muted/30 p-8 text-center">
           <CheckCircleIcon className="mx-auto size-10 text-primary" />
           <p className="mt-3 text-lg font-semibold text-foreground">Message sent!</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -31,7 +44,8 @@ export default function ContactPage() {
           </p>
         </div>
       ) : (
-        <form action={action} className="mt-8 space-y-4">
+        <form action={action} className="mt-10 space-y-4">
+          <h2 className="text-sm font-semibold text-foreground">Or send us a message</h2>
           {state.message && (
             <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {state.message}
