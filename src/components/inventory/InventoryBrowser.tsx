@@ -9,6 +9,7 @@ import LoadMoreGrid from "./LoadMoreGrid";
 import FilterSidebar from "./FilterSidebar";
 import MobileFilterBar from "./MobileFilterBar";
 import { track } from "@/lib/track-client";
+import { cn } from "@/lib/utils";
 import {
   applyFilters,
   filtersToSearch,
@@ -171,7 +172,7 @@ export default function InventoryBrowser({
       ? { key: "category", label: filters.category, clear: { category: "" } }
       : groupLabel && { key: "group", label: groupLabel, clear: { group: "" } },
     filters.manufacturer && { key: "mfg", label: filters.manufacturer, clear: { manufacturer: "" } },
-  ].filter(Boolean) as { key: string; label: string; clear: Partial<InventoryFilters> }[];
+  ].filter(Boolean) as Chip[];
 
   const clearAll = () => change({ q: "", group: "", category: "", manufacturer: "" });
 
@@ -191,7 +192,7 @@ export default function InventoryBrowser({
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2.5 px-5 sm:px-8">
           <form
             role="search"
-            className="min-w-0 flex-1 sm:max-w-md"
+            className="min-w-0 flex-1 sm:max-w-xs lg:max-w-sm"
             onSubmit={(e) => {
               e.preventDefault();
               (document.activeElement as HTMLElement | null)?.blur();
@@ -221,6 +222,18 @@ export default function InventoryBrowser({
               )}
             </label>
           </form>
+
+          {/* Count and active filters, kept in view while scrolling. */}
+          <div className="hidden min-w-0 flex-1 sm:block">
+            <ResultSummary
+              count={results.length}
+              chips={chips.filter((c) => c.key !== "q")}
+              onClear={change}
+              onClearAll={clearAll}
+              showClearAll={chips.length > 1}
+              singleLine
+            />
+          </div>
 
           <label className="relative ml-auto shrink-0">
             <span className="sr-only">Sort</span>
@@ -260,31 +273,9 @@ export default function InventoryBrowser({
             style={{ scrollMarginTop: `calc(${BELOW_TOOLBAR} + 1rem)` }}
             onClickCapture={rememberPlace}
           >
-            <div className="mb-5 flex min-h-8 flex-wrap items-center gap-2" aria-live="polite">
-              <span className="mr-1 text-sm font-semibold text-foreground">
-                {results.length} {results.length === 1 ? "machine" : "machines"}
-              </span>
-              {chips.map((c) => (
-                <button
-                  key={c.key}
-                  type="button"
-                  onClick={() => change(c.clear)}
-                  aria-label={`Remove filter ${c.label}`}
-                  className="flex h-8 max-w-full items-center gap-1.5 rounded-full border border-border bg-card pr-2 pl-3 text-sm font-medium text-foreground transition-colors hover:border-foreground/40"
-                >
-                  <span className="truncate">{c.label}</span>
-                  <XIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                </button>
-              ))}
-              {chips.length > 1 && (
-                <button
-                  type="button"
-                  onClick={clearAll}
-                  className="px-1 text-sm font-semibold text-primary hover:text-foreground"
-                >
-                  Clear all
-                </button>
-              )}
+            {/* Phones: the toolbar has no room, so the summary sits above the results. */}
+            <div className="mb-5 sm:hidden">
+              <ResultSummary count={results.length} chips={chips} onClear={change} onClearAll={clearAll} />
             </div>
 
             {featured.length > 0 && (
@@ -320,6 +311,59 @@ export default function InventoryBrowser({
 
       <MobileFilterBar {...panelProps} />
     </>
+  );
+}
+
+type Chip = { key: string; label: string; clear: Partial<InventoryFilters> };
+
+function ResultSummary({
+  count,
+  chips,
+  onClear,
+  onClearAll,
+  showClearAll = chips.length > 1,
+  singleLine = false,
+}: {
+  count: number;
+  chips: Chip[];
+  onClear: (c: Partial<InventoryFilters>) => void;
+  onClearAll: () => void;
+  showClearAll?: boolean;
+  singleLine?: boolean;
+}) {
+  return (
+    <div
+      aria-live="polite"
+      className={cn(
+        "flex min-h-8 items-center gap-2",
+        singleLine ? "flex-nowrap overflow-x-auto [scrollbar-width:none]" : "flex-wrap"
+      )}
+    >
+      <span className="mr-1 shrink-0 text-sm font-semibold whitespace-nowrap text-foreground">
+        {count} {count === 1 ? "machine" : "machines"}
+      </span>
+      {chips.map((c) => (
+        <button
+          key={c.key}
+          type="button"
+          onClick={() => onClear(c.clear)}
+          aria-label={`Remove filter ${c.label}`}
+          className="flex h-8 max-w-56 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card pr-2 pl-3 text-sm font-medium text-foreground transition-colors hover:border-foreground/40"
+        >
+          <span className="truncate">{c.label}</span>
+          <XIcon className="size-3.5 shrink-0 text-muted-foreground" />
+        </button>
+      ))}
+      {showClearAll && (
+        <button
+          type="button"
+          onClick={onClearAll}
+          className="shrink-0 px-1 text-sm font-semibold whitespace-nowrap text-primary hover:text-foreground"
+        >
+          Clear all
+        </button>
+      )}
+    </div>
   );
 }
 
