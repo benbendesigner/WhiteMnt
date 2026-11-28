@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import TrackListingView from "@/components/inventory/TrackListingView";
 import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
@@ -68,7 +69,7 @@ export default async function MachinePage({
 
   if (!machine || machine.status === "DRAFT") notFound();
 
-  prisma.machine.update({ where: { slug }, data: { views: { increment: 1 } } }).catch(() => {});
+  // Views are counted by TrackListingView in the browser, once per visitor per day, without bots.
 
   const images = Array.isArray(machine.images) ? (machine.images as MachineImage[]) : [];
 
@@ -94,6 +95,7 @@ export default async function MachinePage({
 
   return (
     <>
+      <TrackListingView machineId={machine.id} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

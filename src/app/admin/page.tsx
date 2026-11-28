@@ -3,11 +3,15 @@ import ListingsTable from "@/components/admin/ListingsTable";
 import { Button } from "@/components/ui/Button";
 import { DownloadIcon } from "lucide-react";
 import { serializeMachine } from "@/types";
+import { getListingStats, getZeroResultSearches } from "@/lib/tracking";
+import ZeroResultSearches from "@/components/admin/ZeroResultSearches";
 
 export default async function AdminDashboard() {
-  const [machines, inquiryGroups] = await Promise.all([
+  const [machines, inquiryGroups, stats, zeroSearches] = await Promise.all([
     prisma.machine.findMany({ orderBy: { dateListed: "desc" } }),
     prisma.contactInquiry.groupBy({ by: ["machineId"], _count: { _all: true } }),
+    getListingStats(),
+    getZeroResultSearches(),
   ]);
 
   const inquiryMap: Record<number, number> = {};
@@ -27,8 +31,10 @@ export default async function AdminDashboard() {
         </div>
       </div>
 
+      {zeroSearches.length > 0 && <ZeroResultSearches searches={zeroSearches} />}
+
       <div className="mt-5">
-        <ListingsTable machines={machines.map(serializeMachine)} inquiryMap={inquiryMap} />
+        <ListingsTable machines={machines.map(serializeMachine)} inquiryMap={inquiryMap} stats={stats} />
       </div>
     </div>
   );

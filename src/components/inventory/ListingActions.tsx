@@ -5,6 +5,7 @@ import { CheckIcon, LinkIcon, PhoneIcon, Share2Icon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
+import { track } from "@/lib/track-client";
 import ContactCTA from "@/components/inventory/ContactCTA";
 
 const noopSubscribe = () => () => {};
@@ -36,6 +37,7 @@ export default function ListingActions({ machineId, machineName, phone, phoneTel
   function openQuote() {
     setFormKey((k) => k + 1);
     setOpen(true);
+    track("quote_open", { machineId });
   }
 
   async function share() {
@@ -43,6 +45,7 @@ export default function ListingActions({ machineId, machineName, phone, phoneTel
     if (canShare) {
       try {
         await navigator.share({ title: machineName, url });
+        track("share", { machineId });
         return;
       } catch {
         // Cancelled or blocked; fall back to copying.
@@ -50,6 +53,7 @@ export default function ListingActions({ machineId, machineName, phone, phoneTel
     }
     try {
       await navigator.clipboard.writeText(url);
+      track("copy_link", { machineId });
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -70,7 +74,7 @@ export default function ListingActions({ machineId, machineName, phone, phoneTel
           Request quote
         </Button>
         <div className="grid grid-cols-2 gap-2.5">
-          <a href={`tel:${phoneTel}`} className={secondary}>
+          <a href={`tel:${phoneTel}`} data-track="call_click" data-machine-id={machineId} className={secondary}>
             <PhoneIcon className="size-4" />
             {phone}
           </a>
@@ -86,7 +90,7 @@ export default function ListingActions({ machineId, machineName, phone, phoneTel
         <Button onClick={openQuote} className="h-11 flex-1">
           Request quote
         </Button>
-        <a href={`tel:${phoneTel}`} className={cn(secondary, "px-3.5")} aria-label={`Call ${phone}`}>
+        <a href={`tel:${phoneTel}`} data-track="call_click" data-machine-id={machineId} className={cn(secondary, "px-3.5")} aria-label={`Call ${phone}`}>
           <PhoneIcon className="size-4" />
           Call
         </a>

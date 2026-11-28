@@ -113,3 +113,22 @@ enum WantedStatus {
   ACTIVE
   CLOSED
 }
+
+/// One visitor interaction, for listing performance in admin. No personal
+/// data: visitorId is a hash of IP + browser that changes every day.
+model ListingEvent {
+  id        Int      @id @default(autoincrement())
+  machineId Int?
+  /// view | card_click | quote_open | call_click | share | copy_link | copy_text | search_zero
+  type      String
+  /// Page the event happened on: home, inventory, listing, other
+  source    String?
+  /// Search text, for search_zero events only
+  query     String?
+  visitorId String
+  createdAt DateTime @default(now())
+
+  @@index([machineId, type])
+  @@index([type, createdAt])
+  @@index([visitorId, createdAt])
+}

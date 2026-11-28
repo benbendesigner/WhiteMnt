@@ -9,15 +9,24 @@ import { Textarea } from "@/components/ui/Textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import type { ListingStatus } from "@/generated/prisma/client";
 import type { SerializedMachine } from "@/types";
+import type { ListingStats } from "@/lib/tracking";
 import { ChevronUpIcon, ChevronDownIcon, ChevronsUpDownIcon, MessageSquareIcon, StarIcon, EyeIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type SortCol = "title" | "manufacturer" | "category" | "price" | "comparablePrice" | "status" | "dateListed" | "inquiries" | "views" | "featured";
+type SortCol = "title" | "manufacturer" | "category" | "price" | "comparablePrice" | "status" | "dateListed" | "inquiries" | "views" | "clicks" | "quotes" | "calls" | "copies" | "conversion" | "featured";
 type SortDir = "asc" | "desc";
 
 interface Props {
   machines: SerializedMachine[];
   inquiryMap: Record<number, number>;
+  stats: Record<number, ListingStats>;
+}
+
+const NO_STATS: ListingStats = { views: 0, clicks: 0, quotes: 0, calls: 0, copies: 0 };
+
+/** Inquiries per tracked view, or null when there are too few views to mean anything. */
+function conversion(views: number, inquiries: number) {
+  return views >= 10 ? inquiries / views : null;
 }
 
 const STATUS_DOT: Record<ListingStatus, string> = {
@@ -115,7 +124,45 @@ function SaleDialog({
   );
 }
 
-export default function ListingsTable({ machines, inquiryMap }: Props) {
+function Th({
+  col,
+  label,
+  className,
+  title,
+  sortCol,
+  sortDir,
+  onSort,
+}: {
+  col: SortCol;
+  label: string;
+  className?: string;
+  title?: string;
+  sortCol: SortCol;
+  sortDir: SortDir;
+  onSort: (col: SortCol) => void;
+}) {
+  const icon =
+    sortCol !== col ? (
+      <ChevronsUpDownIcon className="ml-1 inline size-3 opacity-40" />
+    ) : sortDir === "asc" ? (
+      <ChevronUpIcon className="ml-1 inline size-3 text-primary" />
+    ) : (
+      <ChevronDownIcon className="ml-1 inline size-3 text-primary" />
+    );
+  return (
+    <th
+      title={title}
+      aria-sort={sortCol === col ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+      className={cn("cursor-pointer select-none whitespace-nowrap px-2 py-2 text-left text-xs text-muted-foreground hover:text-foreground", className)}
+      onClick={() => onSort(col)}
+    >
+      {label}
+      {icon}
+    </th>
+  );
+}
+
+export default function ListingsTable({ machines, inquiryMap, stats }: Props) {
   const [, startTransition] = useTransition();
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   const [saleTarget, setSaleTarget] = useState<SerializedMachine | null>(null);
@@ -188,30 +235,23 @@ export default function ListingsTable({ machines, inquiryMap }: Props) {
         case "status":       cmp = a.status.localeCompare(b.status); break;
         case "dateListed":   cmp = new Date(a.dateListed).getTime() - new Date(b.dateListed).getTime(); break;
         case "inquiries":    cmp = (inquiryMap[a.id] ?? 0) - (inquiryMap[b.id] ?? 0); break;
-        case "views":        cmp = a.views - b.views; break;
+        case "views":
+        case "clicks":
+        case "quotes":
+        case "calls":
+        case "copies":       cmp = (stats[a.id] ?? NO_STATS)[sortCol] - (stats[b.id] ?? NO_STATS)[sortCol]; break;
+        case "conversion":
+          cmp =
+            (conversion((stats[a.id] ?? NO_STATS).views, inquiryMap[a.id] ?? 0) ?? -1) -
+            (conversion((stats[b.id] ?? NO_STATS).views, inquiryMap[b.id] ?? 0) ?? -1);
+          break;
         case "featured":     cmp = Number(a.featured) - Number(b.featured); break;
       }
       return sortDir === "asc" ? cmp : -cmp;
     });
-  }, [filtered, sortCol, sortDir, inquiryMap]);
+  }, [filtered, sortCol, sortDir, inquiryMap, stats]);
 
-  function SortIcon({ col }: { col: SortCol }) {
-    if (sortCol !== col) return <ChevronsUpDownIcon className="ml-1 inline size-3 opacity-40" />;
-    return sortDir === "asc"
-      ? <ChevronUpIcon className="ml-1 inline size-3 text-primary" />
-      : <ChevronDownIcon className="ml-1 inline size-3 text-primary" />;
-  }
-
-  function Th({ col, label, className }: { col: SortCol; label: string; className?: string }) {
-    return (
-      <th
-        className={cn("cursor-pointer select-none whitespace-nowrap px-2 py-2 text-left text-xs text-muted-foreground hover:text-foreground", className)}
-        onClick={() => toggleSort(col)}
-      >
-        {label}<SortIcon col={col} />
-      </th>
-    );
-  }
+  const thProps = { sortCol, sortDir, onSort: toggleSort };
 
   if (machines.length === 0) {
     return (
@@ -267,23 +307,30 @@ export default function ListingsTable({ machines, inquiryMap }: Props) {
         <table className="w-full text-xs">
           <thead className="bg-muted/50">
             <tr>
-              <Th col="title" label="Title" />
-              <Th col="manufacturer" label="Manufacturer" />
-              <Th col="category" label="Category" />
-              <Th col="price" label="Price" />
-              <Th col="comparablePrice" label="Comp. price" />
+              <Th {...thProps} col="title" label="Title" />
+              <Th {...thProps} col="manufacturer" label="Manufacturer" />
+              <Th {...thProps} col="category" label="Category" />
+              <Th {...thProps} col="price" label="Price" />
+              <Th {...thProps} col="comparablePrice" label="Comp. price" />
               <th className="px-2 py-2 text-left text-xs text-muted-foreground">Qty</th>
-              <Th col="featured" label="Featured" className="text-center" />
-              <Th col="status" label="Status" />
-              <Th col="dateListed" label="Listed" />
-              <Th col="views" label="Views" className="text-center" />
-              <Th col="inquiries" label="Inquiries" className="text-center" />
+              <Th {...thProps} col="featured" label="Featured" className="text-center" />
+              <Th {...thProps} col="status" label="Status" />
+              <Th {...thProps} col="dateListed" label="Listed" />
+              <Th {...thProps} col="views" label="Views" className="text-center" title="Unique visitors a day, since tracking started" />
+              <Th {...thProps} col="clicks" label="Clicks" className="text-center" title="Card clicks from the homepage and inventory" />
+              <Th {...thProps} col="quotes" label="Quotes" className="text-center" title="Request-quote form opened" />
+              <Th {...thProps} col="calls" label="Calls" className="text-center" title="Phone number tapped" />
+              <Th {...thProps} col="copies" label="Copies" className="text-center" title="Link copied, shared, or text copied from the page" />
+              <Th {...thProps} col="inquiries" label="Inquiries" className="text-center" />
+              <Th {...thProps} col="conversion" label="Conv." className="text-center" title="Inquiries per view (shown from 10 views)" />
               <th className="px-2 py-2 text-right text-xs text-muted-foreground">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {sorted.map((m) => {
               const inquiries = inquiryMap[m.id] ?? 0;
+              const st = stats[m.id] ?? NO_STATS;
+              const conv = conversion(st.views, inquiries);
               return (
                 <tr key={m.id} className="transition-colors hover:bg-muted/30">
                   <td className="px-2 py-2 font-medium text-foreground">
@@ -336,9 +383,11 @@ export default function ListingsTable({ machines, inquiryMap }: Props) {
                   <td className="whitespace-nowrap px-2 py-2 text-muted-foreground">
                     {new Date(m.dateListed).toLocaleDateString()}
                   </td>
-                  <td className="px-2 py-2 text-center text-muted-foreground">
-                    {m.views > 0 ? m.views.toLocaleString() : "—"}
-                  </td>
+                  {[st.views, st.clicks, st.quotes, st.calls, st.copies].map((n, i) => (
+                    <td key={i} className="px-2 py-2 text-center tabular-nums text-muted-foreground">
+                      {n > 0 ? n.toLocaleString() : "—"}
+                    </td>
+                  ))}
                   <td className="px-2 py-2 text-center">
                     {inquiries > 0 && (
                       <Link
@@ -349,6 +398,9 @@ export default function ListingsTable({ machines, inquiryMap }: Props) {
                         {inquiries}
                       </Link>
                     )}
+                  </td>
+                  <td className="px-2 py-2 text-center tabular-nums text-muted-foreground">
+                    {conv === null ? "—" : `${(conv * 100).toFixed(conv < 0.1 ? 1 : 0)}%`}
                   </td>
                   <td className="px-2 py-2 text-right">
                     <div className="flex justify-end gap-0.5">
