@@ -148,7 +148,16 @@ export default async function InventoryPage({
   ]);
 
   const toCardData = (m: (typeof machines)[number]) => ({
-    ...m,
+    id: m.id,
+    slug: m.slug,
+    title: m.title,
+    manufacturer: m.manufacturer,
+    category: m.category,
+    serialNumber: m.serialNumber,
+    condition: m.condition,
+    status: m.status,
+    callForPrice: m.callForPrice,
+    dateListed: m.dateListed,
     price: m.price !== null ? Number(m.price) : null,
     images: Array.isArray(m.images) ? (m.images as { cloudinaryId: string; altText?: string; sortOrder?: number }[]) : [],
   });
