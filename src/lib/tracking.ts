@@ -51,6 +51,8 @@ export async function recordEvent(e: {
   machineId?: number | null;
   source?: Source | null;
   query?: string | null;
+  country?: string | null;
+  region?: string | null;
 }) {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
@@ -69,8 +71,9 @@ export async function recordEvent(e: {
   }
 
   await prisma.$executeRaw`
-    INSERT INTO "ListingEvent" ("machineId", "type", "source", "query", "visitorId")
-    VALUES (${e.machineId ?? null}, ${e.type}, ${e.source ?? null}, ${e.query ?? null}, ${e.visitorId})`;
+    INSERT INTO "ListingEvent" ("machineId", "type", "source", "query", "visitorId", "country", "region")
+    VALUES (${e.machineId ?? null}, ${e.type}, ${e.source ?? null}, ${e.query ?? null}, ${e.visitorId},
+            ${e.country ?? null}, ${e.region ?? null})`;
 
   if (e.type === "view" && e.machineId) {
     await prisma.machine.update({ where: { id: e.machineId }, data: { views: { increment: 1 } } }).catch(() => {});
@@ -154,4 +157,22 @@ export async function getSiteTotals(days: number): Promise<SiteTotals> {
     // Table not there yet: zeros.
   }
   return out;
+}
+
+export type RegionCount = { country: string | null; region: string | null; visitors: number };
+
+/** Where visitors were in the last `days` days: distinct daily visitors per country and region. */
+export async function getTopRegions(days: number, limit = 8): Promise<RegionCount[]> {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  try {
+    return await prisma.$queryRaw<RegionCount[]>`
+      SELECT "country", "region", COUNT(DISTINCT "visitorId")::int AS visitors
+      FROM "ListingEvent"
+      WHERE "createdAt" > ${since} AND "country" IS NOT NULL
+      GROUP BY "country", "region"
+      ORDER BY visitors DESC
+      LIMIT ${limit}`;
+  } catch {
+    return [];
+  }
 }

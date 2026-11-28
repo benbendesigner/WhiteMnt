@@ -11,7 +11,7 @@ import {
 import { cloudinaryUrl } from "@/lib/cloudinary";
 import { cn } from "@/lib/utils";
 import { ReadToggle, ReplyButton } from "@/components/admin/InquiryControls";
-import SiteStats, { type Totals } from "@/components/admin/SiteStats";
+import SiteStats, { type Totals, type Region } from "@/components/admin/SiteStats";
 
 type Row = {
   id: number;
@@ -26,6 +26,7 @@ type Row = {
 
 export type TodayData = {
   totals: { week: Totals; month: Totals };
+  regions: { week: Region[]; month: Region[] };
   unread: number;
   latest: {
     id: number;
@@ -99,7 +100,7 @@ export default function TodayView({ data }: { data: TodayData }) {
         <h1 className="text-[32px] font-bold tracking-[-0.035em] text-foreground">Today</h1>
       </header>
 
-      <SiteStats week={data.totals.week} month={data.totals.month} />
+      <SiteStats week={data.totals.week} month={data.totals.month} regions={data.regions} />
 
       <section aria-labelledby="attention" className="flex flex-col gap-3">
         <h2 id="attention" className="text-base font-semibold">Needs attention</h2>

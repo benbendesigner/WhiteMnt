@@ -30,7 +30,18 @@ export async function POST(req: NextRequest) {
     if (e.type === "search_zero" ? !e.query : !e.machineId) return done;
 
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-    await recordEvent({ ...e, visitorId: visitorIdFor(ip, ua ?? "") });
+    // Approximate location from Vercel's edge network. Only the country and
+    // region codes are kept; the IP address is never stored.
+    const code = (h: string, max: number) => {
+      const v = req.headers.get(h)?.trim().toUpperCase() ?? "";
+      return /^[A-Z0-9]{1,3}$/.test(v) && v.length <= max ? v : null;
+    };
+    await recordEvent({
+      ...e,
+      visitorId: visitorIdFor(ip, ua ?? ""),
+      country: code("x-vercel-ip-country", 2),
+      region: code("x-vercel-ip-country-region", 3),
+    });
   } catch (err) {
     console.error("track:", err);
   }

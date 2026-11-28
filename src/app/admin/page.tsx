@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { getListingStats, getSiteTotals, getZeroResultSearches } from "@/lib/tracking";
+import { getListingStats, getSiteTotals, getTopRegions, getZeroResultSearches } from "@/lib/tracking";
+import { regionLabel } from "@/lib/regions";
 import { missingInfo, MISSING_LABEL } from "@/lib/listing-health";
 import TodayView, { type TodayData } from "@/components/admin/TodayView";
 
@@ -16,7 +17,7 @@ const MIN_VIEWS = 10;
 export default async function AdminToday() {
   const since7 = daysAgo(7);
   const since30 = daysAgo(30);
-  const [machines, inquiryGroups, unread, latest, stats, zeroSearches, totals7, totals30, inquiries7, inquiries30] = await Promise.all([
+  const [machines, inquiryGroups, unread, latest, stats, zeroSearches, totals7, totals30, inquiries7, inquiries30, regions7, regions30] = await Promise.all([
     prisma.machine.findMany({
       where: { status: { in: ["ACTIVE", "PENDING", "DRAFT"] } },
       select: {
@@ -41,7 +42,12 @@ export default async function AdminToday() {
     getSiteTotals(30),
     prisma.contactInquiry.count({ where: { createdAt: { gt: since7 } } }),
     prisma.contactInquiry.count({ where: { createdAt: { gt: since30 } } }),
+    getTopRegions(7),
+    getTopRegions(30),
   ]);
+
+  const labelRegions = (rows: Awaited<ReturnType<typeof getTopRegions>>) =>
+    rows.map((r) => ({ label: regionLabel(r.country, r.region), visitors: r.visitors }));
 
   const inquiries: Record<number, number> = {};
   for (const g of inquiryGroups) if (g.machineId !== null) inquiries[g.machineId] = g._count._all;
@@ -64,6 +70,7 @@ export default async function AdminToday() {
       week: { ...totals7, inquiries: inquiries7 },
       month: { ...totals30, inquiries: inquiries30 },
     },
+    regions: { week: labelRegions(regions7), month: labelRegions(regions30) },
     unread,
     latest: latest.map((i) => ({
       id: i.id,

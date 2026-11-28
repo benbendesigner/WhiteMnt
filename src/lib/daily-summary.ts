@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getResend, CONTACT_EMAIL, CONTACT_FROM } from "@/lib/resend";
-import { getSiteTotals, getZeroResultSearches } from "@/lib/tracking";
+import { getSiteTotals, getTopRegions, getZeroResultSearches } from "@/lib/tracking";
+import { regionLabel } from "@/lib/regions";
 import { SITE_NAME } from "@/lib/constants";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.cpwireequipment.com").replace(/\/$/, "");
@@ -17,7 +18,7 @@ type Viewed = { id: number; title: string; slug: string; views: number; inquirie
 export async function buildDailySummary(now = new Date()) {
   const since = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
-  const [totals, inquiries, zeroSearches] = await Promise.all([
+  const [totals, inquiries, zeroSearches, regionRows] = await Promise.all([
     getSiteTotals(1),
     prisma.contactInquiry.findMany({
       where: { createdAt: { gt: since } },
@@ -25,7 +26,9 @@ export async function buildDailySummary(now = new Date()) {
       select: { name: true, machineName: true, createdAt: true },
     }),
     getZeroResultSearches(1, 8),
+    getTopRegions(1, 5),
   ]);
+  const regions = regionRows.map((r) => ({ label: regionLabel(r.country, r.region), visitors: r.visitors }));
 
   let topViewed: Viewed[] = [];
   try {
@@ -53,7 +56,7 @@ export async function buildDailySummary(now = new Date()) {
     // Tracking table missing: no list.
   }
 
-  return { since, now, totals: { ...totals, inquiries: inquiries.length }, inquiries, topViewed, zeroSearches };
+  return { since, now, totals: { ...totals, inquiries: inquiries.length }, inquiries, topViewed, zeroSearches, regions };
 }
 
 type Summary = Awaited<ReturnType<typeof buildDailySummary>>;
@@ -81,6 +84,7 @@ export function renderDailySummary(s: Summary) {
     ...(s.topViewed.length
       ? s.topViewed.map((m) => `- ${m.title}: ${m.views} views${m.inquiries ? `, ${m.inquiries} inquiries` : ""} — ${SITE_URL}/inventory/${m.slug}`)
       : ["- No listing views yet."]),
+    ...(s.regions.length ? ["", "Where visitors were:", ...s.regions.map((r) => `- ${r.label}: ${r.visitors}`)] : []),
     ...(s.inquiries.length
       ? ["", "New inquiries:", ...s.inquiries.map((i) => `- ${i.name}${i.machineName ? ` re: ${i.machineName}` : ""}`)]
       : []),
@@ -116,6 +120,13 @@ export function renderDailySummary(s: Summary) {
         : `<tr><td style="${cell}color:#5C6470">No listing views in the last 24 hours.</td></tr>`
     }
   </table>
+  ${
+    s.regions.length
+      ? `<h2 style="margin:0 0 8px;font-size:16px">Where visitors were</h2><p style="margin:0 0 20px;font-size:14px;line-height:1.6">${s.regions
+          .map((r) => `${esc(r.label)} <span style="color:#5C6470">(${r.visitors})</span>`)
+          .join(" · ")}</p>`
+      : ""
+  }
   ${
     s.inquiries.length
       ? `<h2 style="margin:0 0 8px;font-size:16px">New inquiries</h2><ul style="margin:0 0 20px;padding-left:20px;font-size:14px;line-height:1.6">${s.inquiries
