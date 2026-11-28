@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import SendSummaryButton from "@/components/admin/SendSummaryButton";
 
 export type Totals = {
   visitors: number;
@@ -58,9 +59,12 @@ export default function SiteStats({ week, month }: { week: Totals; month: Totals
           </div>
         ))}
       </dl>
-      <p className="text-xs text-muted-foreground">
-        Tracking started Nov 28, 2026. Bots and signed-in admins aren&rsquo;t counted.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          Tracking started Nov 28, 2026. Bots and signed-in admins aren&rsquo;t counted. A summary email goes out each morning.
+        </p>
+        <SendSummaryButton />
+      </div>
     </section>
   );
 }
