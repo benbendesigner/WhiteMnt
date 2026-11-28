@@ -1,104 +1,157 @@
 /**
- * Merge duplicate manufacturer spellings on existing listings and wanted items.
+ * Merge the TE Connectivity / AMP / Tyco spellings on existing listings and
+ * wanted items into one name, "TE Connectivity (AMP)".
  *
- *   npx tsx scripts/normalize-manufacturers.ts           # dry run: prints the plan, changes nothing
- *   npx tsx scripts/normalize-manufacturers.ts --apply   # writes the changes
+ *   npx tsx scripts/normalize-manufacturers.ts                  # dry run: prints the plan, changes nothing
+ *   npx tsx scripts/normalize-manufacturers.ts --apply          # saves a backup file, then writes the changes
+ *   npx tsx scripts/normalize-manufacturers.ts --revert <file>  # puts the original names back from a backup file
  *
- * Uses DATABASE_URL from .env.local / .env. The merge rules live in
- * src/lib/manufacturers.ts (MANUFACTURER_ALIASES). Names that only differ
- * by case, spacing or punctuation are merged into their most-used spelling.
- * Names like "Unknown" are listed for hand review and never changed.
+ * Uses DATABASE_URL from .env.local / .env.
+ *
+ * Only the spellings in APPROVED_SPELLINGS are changed (case and spacing
+ * don't matter). Every other manufacturer, "Unknown" included, is left alone.
+ * Before writing, --apply saves each affected row's id and original
+ * manufacturer to backups/manufacturer-cleanup-<time>.json.
  */
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { config as loadEnv } from "dotenv";
 import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
-import {
-  NEEDS_REVIEW,
-  manufacturerAlias,
-  manufacturerKey,
-} from "../src/lib/manufacturers";
+import { TE_CONNECTIVITY } from "../src/lib/manufacturers";
 
 loadEnv({ path: ".env.local" });
 loadEnv();
 
-const APPLY = process.argv.includes("--apply");
+/** The spellings approved for this cleanup. Nothing else is touched. */
+const APPROVED_SPELLINGS = [
+  "AMP",
+  "TE",
+  "TE Connectivity",
+  "TE Connectivity/AMP",
+  "AMP/Tyco",
+  "Tyco/TE",
+  "AMP/Tyco/TE",
+];
+
+function key(raw: string): string {
+  return raw.trim().replace(/\s+/g, " ").replace(/\s*\/\s*/g, "/").toLowerCase();
+}
+const APPROVED = new Set(APPROVED_SPELLINGS.map(key));
+
+type BackupRow = { table: "machine" | "wantedItem"; id: number; manufacturer: string };
+type Backup = { createdAt: string; to: string; rows: BackupRow[] };
+
+const args = process.argv.slice(2);
+const APPLY = args.includes("--apply");
+const revertIndex = args.indexOf("--revert");
+const REVERT_FILE = revertIndex >= 0 ? args[revertIndex + 1] : undefined;
 
 async function main() {
+  if (revertIndex >= 0 && !REVERT_FILE) throw new Error("Give the backup file: --revert backups/<file>.json");
+  if (APPLY && REVERT_FILE) throw new Error("Use --apply or --revert, not both.");
+
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL! });
   const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
+  try {
+    if (REVERT_FILE) await revert(prisma, REVERT_FILE);
+    else await cleanup(prisma);
+  } finally {
+    await prisma.$disconnect();
+    await pool.end();
+  }
+}
 
-  const [machineGroups, wantedGroups] = await Promise.all([
-    prisma.machine.groupBy({ by: ["manufacturer"], _count: { _all: true } }),
-    prisma.wantedItem.groupBy({ by: ["manufacturer"], _count: { _all: true } }),
+async function cleanup(prisma: PrismaClient) {
+  const [machines, wanted] = await Promise.all([
+    prisma.machine.findMany({ select: { id: true, manufacturer: true } }),
+    prisma.wantedItem.findMany({ select: { id: true, manufacturer: true } }),
   ]);
 
-  const counts = new Map<string, { machines: number; wanted: number }>();
-  for (const g of machineGroups) {
-    counts.set(g.manufacturer, { machines: g._count._all, wanted: 0 });
-  }
-  for (const g of wantedGroups) {
-    const c = counts.get(g.manufacturer) ?? { machines: 0, wanted: 0 };
-    c.wanted = g._count._all;
-    counts.set(g.manufacturer, c);
-  }
+  const rows: BackupRow[] = [
+    ...machines.map((m) => ({ table: "machine" as const, ...m })),
+    ...wanted.map((w) => ({ table: "wantedItem" as const, ...w })),
+  ].filter((r) => APPROVED.has(key(r.manufacturer)) && r.manufacturer !== TE_CONNECTIVITY);
 
-  // Most-used spelling for each loose key (for case/punctuation-only dupes).
-  const bestByKey = new Map<string, string>();
-  for (const [name, c] of counts) {
-    const key = manufacturerKey(name);
-    const best = bestByKey.get(key);
-    const total = c.machines + c.wanted;
-    const bestTotal = best ? counts.get(best)!.machines + counts.get(best)!.wanted : -1;
-    if (total > bestTotal) bestByKey.set(key, name);
+  const bySpelling = new Map<string, { machines: number; wanted: number }>();
+  for (const r of rows) {
+    const c = bySpelling.get(r.manufacturer) ?? { machines: 0, wanted: 0 };
+    if (r.table === "machine") c.machines++;
+    else c.wanted++;
+    bySpelling.set(r.manufacturer, c);
   }
-
-  const plan: { from: string; to: string; machines: number; wanted: number }[] = [];
-  const review: string[] = [];
-  for (const [name, c] of counts) {
-    if (NEEDS_REVIEW.has(name.trim().toLowerCase())) {
-      review.push(`${name} (${c.machines} listings, ${c.wanted} wanted)`);
-      continue;
-    }
-    const to = manufacturerAlias(name) ?? bestByKey.get(manufacturerKey(name))!;
-    if (to !== name) plan.push({ from: name, to, ...c });
-  }
-  plan.sort((a, b) => a.to.localeCompare(b.to) || b.machines - a.machines);
 
   console.log(`\nManufacturer cleanup ${APPLY ? "(APPLYING)" : "(dry run, nothing will change)"}\n`);
-  if (plan.length === 0) console.log("No duplicate spellings found.");
-  for (const p of plan) {
-    console.log(`  "${p.from}" -> "${p.to}"   ${p.machines} listings, ${p.wanted} wanted`);
+  if (rows.length === 0) {
+    console.log("Nothing to change.");
+    return;
   }
-  if (review.length) {
-    console.log("\nLeft alone, fix by hand in the admin:");
-    for (const r of review) console.log(`  ${r}`);
+  const lines = [...bySpelling].sort((a, b) => b[1].machines - a[1].machines);
+  for (const [from, c] of lines) {
+    console.log(`  "${from}" -> "${TE_CONNECTIVITY}"   ${c.machines} listings, ${c.wanted} wanted`);
+  }
+  const listings = rows.filter((r) => r.table === "machine").length;
+  console.log(`\n  Total: ${listings} listings, ${rows.length - listings} wanted items. All other manufacturers are left alone.`);
+
+  if (!APPLY) {
+    console.log("\nRun again with --apply to save a backup and make these changes.");
+    return;
   }
 
-  if (APPLY && plan.length) {
-    await prisma.$transaction(async (tx) => {
-      for (const p of plan) {
-        await tx.machine.updateMany({ where: { manufacturer: p.from }, data: { manufacturer: p.to } });
-        await tx.wantedItem.updateMany({ where: { manufacturer: p.from }, data: { manufacturer: p.to } });
-      }
-      await tx.auditLog.create({
-        data: {
-          userEmail: "script",
-          userName: "normalize-manufacturers",
-          action: "manufacturers.normalize",
-          entityType: "Machine",
-          details: plan,
-        },
-      });
+  const backup: Backup = { createdAt: new Date().toISOString(), to: TE_CONNECTIVITY, rows };
+  mkdirSync("backups", { recursive: true });
+  const file = path.join("backups", `manufacturer-cleanup-${backup.createdAt.replace(/[:.]/g, "-")}.json`);
+  writeFileSync(file, JSON.stringify(backup, null, 2));
+  console.log(`\nBackup saved: ${file}`);
+
+  const machineIds = rows.filter((r) => r.table === "machine").map((r) => r.id);
+  const wantedIds = rows.filter((r) => r.table === "wantedItem").map((r) => r.id);
+  await prisma.$transaction(async (tx) => {
+    await tx.machine.updateMany({ where: { id: { in: machineIds } }, data: { manufacturer: TE_CONNECTIVITY } });
+    await tx.wantedItem.updateMany({ where: { id: { in: wantedIds } }, data: { manufacturer: TE_CONNECTIVITY } });
+    await tx.auditLog.create({
+      data: {
+        userEmail: "script",
+        userName: "normalize-manufacturers",
+        action: "manufacturers.normalize",
+        entityType: "Machine",
+        details: { backup: file, changed: Object.fromEntries(bySpelling) },
+      },
     });
-    console.log(`\nDone. ${plan.length} spellings merged.`);
-    console.log("Pages refresh on the next visit (inventory is dynamic).");
-  } else if (plan.length) {
-    console.log("\nRun again with --apply to make these changes.");
-  }
+  });
+  console.log(`Done. ${rows.length} rows changed. Undo with: npx tsx scripts/normalize-manufacturers.ts --revert ${file}`);
+}
 
-  await prisma.$disconnect();
-  await pool.end();
+async function revert(prisma: PrismaClient, file: string) {
+  const backup = JSON.parse(readFileSync(file, "utf8")) as Backup;
+  console.log(`\nReverting ${backup.rows.length} rows from ${file}\n`);
+
+  // Only rows still showing the merged name go back, so later edits in the admin are kept.
+  let restored = 0;
+  let skipped = 0;
+  await prisma.$transaction(async (tx) => {
+    for (const r of backup.rows) {
+      const where = { id: r.id, manufacturer: backup.to };
+      const data = { manufacturer: r.manufacturer };
+      const res =
+        r.table === "machine"
+          ? await tx.machine.updateMany({ where, data })
+          : await tx.wantedItem.updateMany({ where, data });
+      if (res.count) restored++;
+      else skipped++;
+    }
+    await tx.auditLog.create({
+      data: {
+        userEmail: "script",
+        userName: "normalize-manufacturers",
+        action: "manufacturers.revert",
+        entityType: "Machine",
+        details: { backup: file, restored, skipped },
+      },
+    });
+  });
+  console.log(`Done. ${restored} restored, ${skipped} skipped (deleted or edited since the cleanup).`);
 }
 
 main().catch((e) => {
