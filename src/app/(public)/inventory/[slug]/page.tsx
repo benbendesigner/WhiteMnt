@@ -52,6 +52,13 @@ export async function generateMetadata({
   };
 }
 
+function hasSpecs(specs: unknown): boolean {
+  if (!specs || typeof specs !== "object") return false;
+  return Object.values(specs as Record<string, unknown>).some(
+    (v) => v !== null && v !== undefined && v !== ""
+  );
+}
+
 export default async function MachinePage({
   params,
 }: {
@@ -93,7 +100,7 @@ export default async function MachinePage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
         <div className="mb-6 flex items-center justify-between gap-4">
           <nav className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
             <Link
@@ -110,15 +117,18 @@ export default async function MachinePage({
 
         <div className="grid gap-10 lg:grid-cols-[1fr_1fr] xl:grid-cols-[55%_1fr]">
           {/* ── Left: images, scrolls with page ── */}
-          <div>
+          <div className="min-w-0">
             <ImageGallery images={images} />
           </div>
 
           {/* ── Right: sticky panel ── */}
-          <div className="flex flex-col gap-8 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto">
+          <div className="flex flex-col gap-8">
 
             {/* Title + status */}
             <div>
+              <p className="eyebrow mb-2">
+                {machine.manufacturer} · {machine.category}
+              </p>
               <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                 <h1 className="flex-1 text-[28px] font-bold leading-tight tracking-[-0.03em] text-foreground sm:text-[36px]">
                   {machine.title}
@@ -153,13 +163,13 @@ export default async function MachinePage({
                   href="#contact"
                   className="flex h-11 flex-1 items-center justify-center rounded-control bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
                 >
-                  Request a quote →
+                  Request A Quote →
                 </a>
                 <a
-                  href="tel:4019433777"
+                  href="tel:3153912534"
                   className="flex h-11 items-center justify-center rounded-control border border-border bg-transparent px-5 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
                 >
-                  Call 401-943-3777
+                  Call 315-391-2534
                 </a>
               </div>
             </div>
@@ -200,7 +210,7 @@ export default async function MachinePage({
             </div>
 
             {/* Specs */}
-            {machine.specs && (
+            {hasSpecs(machine.specs) && (
               <div>
                 <span className="eyebrow mb-3 block">Specifications</span>
                 <SpecsTable specs={machine.specs} />
