@@ -156,6 +156,30 @@ export async function updateMachineStatus(id: number, status: ListingStatus) {
   revalidatePath("/");
 }
 
+/**
+ * Change several listings at once from the admin Listings table. Marking as
+ * sold isn't offered here because each sale needs its own buyer details.
+ */
+export async function bulkUpdateMachines(
+  ids: number[],
+  change: { status?: "ACTIVE" | "DRAFT" | "PENDING"; featured?: boolean; category?: string }
+) {
+  await requireAdmin();
+  if (!ids.length) return;
+
+  const data: { status?: ListingStatus; featured?: boolean; category?: string } = {};
+  if (change.status) data.status = change.status;
+  if (typeof change.featured === "boolean") data.featured = change.featured;
+  if (change.category?.trim()) data.category = change.category.trim();
+  if (!Object.keys(data).length) return;
+
+  await prisma.machine.updateMany({ where: { id: { in: ids } }, data });
+
+  revalidatePath("/inventory", "layout");
+  revalidatePath("/");
+  revalidatePath("/admin", "layout");
+}
+
 /** Toggle whether a listing is pinned to the homepage. */
 export async function updateMachineFeatured(id: number, featured: boolean) {
   await requireAdmin();
@@ -211,7 +235,7 @@ export async function recordSale(
 
   revalidatePath("/inventory");
   revalidatePath(`/inventory/${machine.slug}`);
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
   revalidatePath("/");
 
   return { success: true };
