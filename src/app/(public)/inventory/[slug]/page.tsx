@@ -185,7 +185,7 @@ export default async function MachinePage({
           </div>
 
           {/* ── Right: stays in view on desktop ── */}
-          <div className="contents lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:space-y-5 lg:overflow-y-auto lg:pb-2">
+          <div className="contents lg:block lg:space-y-5 lg:self-stretch">
             <div className="order-1">
               {/* Title + status */}
               <div>
@@ -201,48 +201,44 @@ export default async function MachinePage({
               </div>
             </div>
 
-            <div className="order-3">
-              {/* Price / contact box */}
-              <div className="rounded-xl border border-border bg-card p-5">
-                {machine.callForPrice || !machine.price ? (
-                  <>
-                    <p className="text-[20px] font-bold text-foreground">Contact for price</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      We&apos;ll quote it with shipping to your shop.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <PriceDisplay
-                      price={machine.price}
-                      callForPrice={false}
-                      className="text-[26px] font-black"
-                    />
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Contact us to arrange shipping to your shop.
-                    </p>
-                  </>
-                )}
-                <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
-                  <a
-                    href="#contact"
-                    className="flex h-11 flex-1 items-center lg:hidden justify-center rounded-control bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
-                  >
-                    Request A Quote →
-                  </a>
+            {/* Price and quote form stay in view while the left column scrolls */}
+            <div className="contents lg:sticky lg:top-24 lg:block lg:space-y-4">
+              <div className="order-3">
+                {/* Price / contact box */}
+                <div className="rounded-xl border border-border bg-card p-5">
+                  {machine.callForPrice || !machine.price ? (
+                    <>
+                      <p className="text-[20px] font-bold text-foreground">Contact for price</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        We&apos;ll quote it with shipping to your shop.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <PriceDisplay
+                        price={machine.price}
+                        callForPrice={false}
+                        className="text-[26px] font-black"
+                      />
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Contact us to arrange shipping to your shop.
+                      </p>
+                    </>
+                  )}
+                  {/* Phones use the fixed bar at the bottom; the form sits right below on desktop */}
                   <a
                     href={`tel:${CONTACT_PHONE_TEL}`}
-                    className="flex h-11 flex-1 items-center justify-center rounded-control border border-border bg-transparent px-5 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+                    className="mt-3 hidden h-11 items-center justify-center rounded-control border border-border bg-transparent px-5 text-sm font-semibold text-foreground transition-colors hover:bg-accent lg:flex"
                   >
                     Call {CONTACT_PHONE}
                   </a>
                 </div>
               </div>
-            </div>
 
-            <section id="contact" className="order-7 scroll-mt-24">
-              <ContactCTA machineId={machine.id} machineName={machine.title} />
-            </section>
+              <section id="contact" className="order-7 scroll-mt-24">
+                <ContactCTA machineId={machine.id} machineName={machine.title} />
+              </section>
+            </div>
           </div>
         </div>
       </div>
