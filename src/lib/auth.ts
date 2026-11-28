@@ -1,7 +1,7 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
 import { authConfig } from "./auth.config";
+import { verifyAdmin } from "./admin-accounts";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
@@ -17,16 +17,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         if (!email || !password) return null;
 
-        const adminEmail = process.env.ADMIN_EMAIL;
-        const adminHash = process.env.ADMIN_PASSWORD_HASH;
-
-        if (!adminEmail || !adminHash) return null;
-        if (email !== adminEmail) return null;
-
-        const valid = await bcrypt.compare(password, adminHash);
-        if (!valid) return null;
-
-        return { id: "admin", email: adminEmail, name: "Admin" };
+        return verifyAdmin(email, password);
       },
     }),
   ],
