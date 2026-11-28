@@ -23,11 +23,6 @@ const schema = z.object({
   name: z.string().min(1, "Name is required"),
   email: z.string().email("Valid email required"),
   phone: z.string().optional(),
-  // Quote details from the listing page. There are no columns for these yet,
-  // so they are added to the top of the saved message and the email.
-  company: z.string().trim().max(200).optional(),
-  shipTo: z.string().trim().max(200).optional(),
-  quantity: z.string().trim().max(50).optional(),
   message: z.string().min(10, "Message must be at least 10 characters"),
 });
 
@@ -48,16 +43,7 @@ export async function submitContactInquiry(
     return { success: false, errors: parsed.error.flatten().fieldErrors };
   }
 
-  const { company, shipTo, quantity, ...base } = parsed.data;
-  const quoteLines = [
-    company ? `Company: ${company}` : "",
-    shipTo ? `Ship to: ${shipTo}` : "",
-    quantity ? `Quantity: ${quantity}` : "",
-  ].filter(Boolean);
-  const data = {
-    ...base,
-    message: quoteLines.length ? `${quoteLines.join("\n")}\n\n${base.message}` : base.message,
-  };
+  const data = parsed.data;
 
   try {
     await prisma.contactInquiry.create({ data });
