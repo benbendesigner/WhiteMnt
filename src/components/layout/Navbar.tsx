@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MenuIcon, SearchIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Separator } from "@/components/ui/separator";
@@ -16,6 +16,20 @@ const navLinks = [
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
+
+  // Publish the bar's height as --nav-h so other sticky elements (the
+  // inventory toolbar and sidebar) can sit right under it.
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty("--nav-h", `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   return (
     <header className="sticky top-0 z-50">
@@ -23,7 +37,7 @@ export default function Navbar() {
           rendering bugs with backdrop-filter inside a position:sticky element
           that can blank the bar out entirely. At 98% opacity the blur was not
           buying anything visually. */}
-      <div className="border-b border-border bg-background">
+      <div ref={barRef} className="border-b border-border bg-background">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-5 py-3 sm:px-8">
           <Link href="/" className="flex flex-col gap-0.5 leading-tight">
             <span className="text-xl font-bold whitespace-nowrap tracking-[-0.035em] text-foreground sm:text-2xl">
