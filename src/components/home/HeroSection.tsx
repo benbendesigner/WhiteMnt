@@ -46,13 +46,13 @@ export default function HeroSection({
         </p>
 
         <form action="/inventory" method="get" role="search" className="flex flex-col gap-2.5 sm:flex-row">
-          <label className="flex h-13 min-w-0 flex-1 items-center gap-3 rounded-control border-[1.5px] border-input bg-card px-4 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 sm:h-14 sm:px-5">
+          <label className="flex h-13 min-w-0 shrink-0 items-center sm:flex-1 gap-3 rounded-control border-[1.5px] border-input bg-card px-4 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 sm:h-14 sm:px-5">
             <SearchIcon className="size-5 shrink-0" strokeWidth={2} aria-hidden />
             <span className="sr-only">Search inventory</span>
             <input
               type="search"
               name="q"
-              placeholder="Search model, part number or manufacturer"
+              placeholder="Model, part number or maker"
               className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
             />
           </label>

@@ -7,7 +7,7 @@ import { ChevronDownIcon, SearchIcon, XIcon } from "lucide-react";
 import MachineCard from "./MachineCard";
 import LoadMoreGrid from "./LoadMoreGrid";
 import FilterSidebar from "./FilterSidebar";
-import MobileFilterBar from "./MobileFilterBar";
+import MobileFiltersButton from "./MobileFilterBar";
 import { track } from "@/lib/track-client";
 import { cn } from "@/lib/utils";
 import {
@@ -235,7 +235,9 @@ export default function InventoryBrowser({
             />
           </div>
 
-          <label className="relative ml-auto shrink-0">
+          <MobileFiltersButton {...panelProps} resultCount={results.length} className="lg:hidden" />
+
+          <label className="relative ml-auto hidden shrink-0 lg:block">
             <span className="sr-only">Sort</span>
             <select
               value={filters.sort}
@@ -269,7 +271,7 @@ export default function InventoryBrowser({
 
           <div
             ref={resultsRef}
-            className="min-w-0 flex-1 pb-28 lg:pb-0"
+            className="min-w-0 flex-1"
             style={{ scrollMarginTop: `calc(${BELOW_TOOLBAR} + 1rem)` }}
             onClickCapture={rememberPlace}
           >
@@ -309,7 +311,6 @@ export default function InventoryBrowser({
         </div>
       </div>
 
-      <MobileFilterBar {...panelProps} />
     </>
   );
 }
