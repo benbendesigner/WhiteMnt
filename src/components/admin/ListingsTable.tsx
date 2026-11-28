@@ -15,6 +15,7 @@ import {
   XIcon,
 } from "lucide-react";
 import {
+  bulkDeleteMachines,
   bulkUpdateMachines,
   deleteMachine,
   updateMachineFeatured,
@@ -81,6 +82,7 @@ export default function ListingsTable({ machines, inquiryMap, stats, initialTab 
   const [saleTarget, setSaleTarget] = useState<SerializedMachine | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<SerializedMachine | null>(null);
   const [categoryDialog, setCategoryDialog] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   const health = useMemo(() => new Map(machines.map((m) => [m.id, missingInfo(m)])), [machines]);
 
@@ -312,6 +314,14 @@ export default function ListingsTable({ machines, inquiryMap, stats, initialTab 
           </button>
           <button
             type="button"
+            disabled={pending}
+            onClick={() => setBulkDeleteOpen(true)}
+            className="h-9 rounded-control border border-red-300/50 px-3.5 text-sm font-semibold text-red-200 transition-colors hover:bg-red-500/20 disabled:opacity-50"
+          >
+            Delete
+          </button>
+          <button
+            type="button"
             onClick={() => setSelected(new Set())}
             aria-label="Clear selection"
             className="flex size-9 items-center justify-center rounded-full text-background/75 hover:bg-background/10 hover:text-background"
@@ -516,6 +526,40 @@ export default function ListingsTable({ machines, inquiryMap, stats, initialTab 
               }}
             >
               Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>
+              Delete {selected.size} listing{selected.size === 1 ? "" : "s"}?
+            </DialogTitle>
+            <p className="text-sm text-muted-foreground">
+              They&rsquo;ll be removed from the site and admin for good. This can&rsquo;t be undone. To take them off the
+              site but keep them, use Set draft instead.
+            </p>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setBulkDeleteOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={pending}
+              onClick={() => {
+                const ids = [...selected];
+                setBulkDeleteOpen(false);
+                startTransition(async () => {
+                  await bulkDeleteMachines(ids);
+                  setSelected(new Set());
+                });
+              }}
+            >
+              Delete {selected.size}
             </Button>
           </DialogFooter>
         </DialogContent>

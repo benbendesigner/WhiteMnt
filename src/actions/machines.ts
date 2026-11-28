@@ -281,6 +281,16 @@ export async function updateSaleDetails(
   return { success: true };
 }
 
+/** Delete several listings at once from the admin Listings table. Can't be undone. */
+export async function bulkDeleteMachines(ids: number[]) {
+  await requireAdmin();
+  if (!ids.length) return;
+  await prisma.machine.deleteMany({ where: { id: { in: ids } } });
+  revalidatePath("/inventory", "layout");
+  revalidatePath("/");
+  revalidatePath("/admin", "layout");
+}
+
 export async function deleteMachine(id: number) {
   await requireAdmin();
 
@@ -292,4 +302,5 @@ export async function deleteMachine(id: number) {
   revalidatePath("/inventory");
   revalidatePath(`/inventory/${machine.slug}`);
   revalidatePath("/");
+  revalidatePath("/admin", "layout");
 }
