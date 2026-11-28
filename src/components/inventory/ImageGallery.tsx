@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { XIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { cloudinaryUrl } from "@/lib/cloudinary";
@@ -11,6 +11,17 @@ export default function ImageGallery({ images }: { images: MachineImage[] }) {
   const [shown, setShown] = useState(0);
   const [lightbox, setLightbox] = useState(false);
   const stripRef = useRef<HTMLDivElement>(null);
+  // Only show the strip's scroll buttons when the thumbnails don't all fit.
+  const [stripOverflows, setStripOverflows] = useState(false);
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const check = () => setStripOverflows(strip.scrollWidth > strip.clientWidth + 1);
+    const observer = new ResizeObserver(check);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [images.length]);
 
   if (images.length === 0) {
     return (
@@ -83,14 +94,16 @@ export default function ImageGallery({ images }: { images: MachineImage[] }) {
         {/* Thumbnail strip with scroll chevrons */}
         {images.length > 1 && (
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => scrollStrip("left")}
-              aria-label="Scroll thumbnails left"
-              className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ChevronLeftIcon className="size-4" strokeWidth={2} />
-            </button>
+            {stripOverflows && (
+              <button
+                type="button"
+                onClick={() => scrollStrip("left")}
+                aria-label="Scroll thumbnails left"
+                className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ChevronLeftIcon className="size-4" strokeWidth={2} />
+              </button>
+            )}
 
             <div
               ref={stripRef}
@@ -122,14 +135,16 @@ export default function ImageGallery({ images }: { images: MachineImage[] }) {
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => scrollStrip("right")}
-              aria-label="Scroll thumbnails right"
-              className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ChevronRightIcon className="size-4" strokeWidth={2} />
-            </button>
+            {stripOverflows && (
+              <button
+                type="button"
+                onClick={() => scrollStrip("right")}
+                aria-label="Scroll thumbnails right"
+                className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ChevronRightIcon className="size-4" strokeWidth={2} />
+              </button>
+            )}
           </div>
         )}
       </div>
