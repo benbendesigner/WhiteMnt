@@ -14,8 +14,8 @@ import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import {
-  MANUFACTURER_ALIASES,
   NEEDS_REVIEW,
+  manufacturerAlias,
   manufacturerKey,
 } from "../src/lib/manufacturers";
 
@@ -23,11 +23,6 @@ loadEnv({ path: ".env.local" });
 loadEnv();
 
 const APPLY = process.argv.includes("--apply");
-
-function aliasFor(name: string): string | undefined {
-  const k = name.trim().replace(/\s+/g, " ").replace(/\s*\/\s*/g, "/").toLowerCase();
-  return MANUFACTURER_ALIASES[k];
-}
 
 async function main() {
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL! });
@@ -65,7 +60,7 @@ async function main() {
       review.push(`${name} (${c.machines} listings, ${c.wanted} wanted)`);
       continue;
     }
-    const to = aliasFor(name) ?? bestByKey.get(manufacturerKey(name))!;
+    const to = manufacturerAlias(name) ?? bestByKey.get(manufacturerKey(name))!;
     if (to !== name) plan.push({ from: name, to, ...c });
   }
   plan.sort((a, b) => a.to.localeCompare(b.to) || b.machines - a.machines);
