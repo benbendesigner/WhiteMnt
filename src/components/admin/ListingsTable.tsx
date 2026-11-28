@@ -120,6 +120,7 @@ export default function ListingsTable({ machines, inquiryMap }: Props) {
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   const [saleTarget, setSaleTarget] = useState<SerializedMachine | null>(null);
   const [q, setQ] = useState("");
+  const [statusTab, setStatusTab] = useState<ListingStatus | "ALL">("ALL");
   const [sortCol, setSortCol] = useState<SortCol>("dateListed");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
 
@@ -151,14 +152,29 @@ export default function ListingsTable({ machines, inquiryMap }: Props) {
     const lower = q.toLowerCase();
     return machines.filter(
       (m) =>
-        !lower ||
+        (statusTab === "ALL" || m.status === statusTab) &&
+        (!lower ||
         m.title.toLowerCase().includes(lower) ||
         m.manufacturer.toLowerCase().includes(lower) ||
         m.category.toLowerCase().includes(lower) ||
         (m.model ?? "").toLowerCase().includes(lower) ||
-        (m.serialNumber ?? "").toLowerCase().includes(lower)
+        (m.serialNumber ?? "").toLowerCase().includes(lower))
     );
-  }, [machines, q]);
+  }, [machines, q, statusTab]);
+
+  const statusCounts = useMemo(() => {
+    const c: Record<ListingStatus, number> = { ACTIVE: 0, PENDING: 0, DRAFT: 0, SOLD: 0 };
+    for (const m of machines) c[m.status]++;
+    return c;
+  }, [machines]);
+
+  const tabs: { key: ListingStatus | "ALL"; label: string; count: number }[] = [
+    { key: "ALL", label: "All", count: machines.length },
+    { key: "ACTIVE", label: "Active", count: statusCounts.ACTIVE },
+    { key: "DRAFT", label: "Drafts", count: statusCounts.DRAFT },
+    { key: "PENDING", label: "Pending", count: statusCounts.PENDING },
+    { key: "SOLD", label: "Sold", count: statusCounts.SOLD },
+  ];
 
   const sorted = useMemo(() => {
     return [...filtered].sort((a, b) => {
@@ -210,6 +226,28 @@ export default function ListingsTable({ machines, inquiryMap }: Props) {
 
   return (
     <>
+      <div role="tablist" aria-label="Listing status" className="mb-4 flex flex-wrap gap-1 border-b border-border">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={statusTab === t.key}
+            onClick={() => setStatusTab(t.key)}
+            className={cn(
+              "-mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
+              statusTab === t.key
+                ? "border-foreground text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {t.key !== "ALL" && <span className={cn("size-2 rounded-full", STATUS_DOT[t.key])} aria-hidden />}
+            {t.label}
+            <span className="text-xs tabular-nums text-muted-foreground">{t.count}</span>
+          </button>
+        ))}
+      </div>
+
       <div className="mb-3">
         <input
           type="search"
@@ -220,7 +258,7 @@ export default function ListingsTable({ machines, inquiryMap }: Props) {
         />
         {q && (
           <p className="mt-1 text-xs text-muted-foreground">
-            {sorted.length} of {machines.length} listings
+            {sorted.length} matching
           </p>
         )}
       </div>
@@ -304,7 +342,7 @@ export default function ListingsTable({ machines, inquiryMap }: Props) {
                   <td className="px-2 py-2 text-center">
                     {inquiries > 0 && (
                       <Link
-                        href="/admin/inquiries"
+                        href={`/admin/inquiries?machine=${m.id}`}
                         className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary hover:bg-primary/20"
                       >
                         <MessageSquareIcon className="size-3" />
