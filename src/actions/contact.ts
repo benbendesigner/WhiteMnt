@@ -17,6 +17,18 @@ export async function deleteInquiry(id: number) {
   revalidatePath("/admin/inquiries");
 }
 
+export async function setInquiryRead(id: number, read: boolean) {
+  await requireAdmin();
+  await prisma.contactInquiry.update({ where: { id }, data: { read } });
+  revalidatePath("/admin", "layout");
+}
+
+export async function markAllInquiriesRead() {
+  await requireAdmin();
+  await prisma.contactInquiry.updateMany({ where: { read: false }, data: { read: true } });
+  revalidatePath("/admin", "layout");
+}
+
 const schema = z.object({
   machineId: z.coerce.number().optional(),
   machineName: z.string().optional(),
