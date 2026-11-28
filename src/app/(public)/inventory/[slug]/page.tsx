@@ -8,9 +8,8 @@ import ImageGallery from "@/components/inventory/ImageGallery";
 import SpecsTable from "@/components/inventory/SpecsTable";
 import PriceDisplay from "@/components/inventory/PriceDisplay";
 import StatusBadge from "@/components/inventory/StatusBadge";
-import ContactCTA from "@/components/inventory/ContactCTA";
-import CopyLinkButton from "@/components/inventory/CopyLinkButton";
-import { SITE_NAME } from "@/lib/constants";
+import ListingActions from "@/components/inventory/ListingActions";
+import { SITE_NAME, CONTACT_PHONE, CONTACT_PHONE_TEL } from "@/lib/constants";
 import { formatCondition } from "@/lib/format";
 import type { MachineImage } from "@/types";
 import Link from "next/link";
@@ -101,7 +100,7 @@ export default async function MachinePage({
       />
 
       <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
-        <div className="mb-6 flex items-center justify-between gap-4">
+        <div className="mb-6">
           <nav className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
             <Link
               href="/inventory"
@@ -112,18 +111,16 @@ export default async function MachinePage({
             <span className="opacity-40">/</span>
             <span className="truncate text-foreground">{machine.title}</span>
           </nav>
-          <CopyLinkButton />
         </div>
 
         <div className="grid gap-10 lg:grid-cols-[1fr_1fr] xl:grid-cols-[55%_1fr]">
-          {/* ── Left: images, scrolls with page ── */}
+          {/* ── Left: images ── */}
           <div className="min-w-0">
             <ImageGallery images={images} />
           </div>
 
-          {/* ── Right: sticky panel ── */}
+          {/* ── Right: title, price and actions, then the listing info ── */}
           <div className="flex flex-col gap-8">
-
             {/* Title + status */}
             <div>
               <p className="eyebrow mb-2">
@@ -158,20 +155,12 @@ export default async function MachinePage({
                   </p>
                 </>
               )}
-              <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
-                <a
-                  href="#contact"
-                  className="flex h-11 flex-1 items-center justify-center rounded-control bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
-                >
-                  Request A Quote →
-                </a>
-                <a
-                  href="tel:3153912534"
-                  className="flex h-11 items-center justify-center rounded-control border border-border bg-transparent px-5 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
-                >
-                  Call 315-391-2534
-                </a>
-              </div>
+              <ListingActions
+                machineId={machine.id}
+                machineName={machine.title}
+                phone={CONTACT_PHONE}
+                phoneTel={CONTACT_PHONE_TEL}
+              />
             </div>
 
             {/* Listing details */}
@@ -226,14 +215,12 @@ export default async function MachinePage({
                 </p>
               </div>
             )}
-
-            {/* Contact form */}
-            <section id="contact">
-              <ContactCTA machineId={machine.id} machineName={machine.title} />
-            </section>
           </div>
         </div>
       </div>
+
+      {/* Room for the phone action bar */}
+      <div className="h-20 lg:hidden" aria-hidden />
     </>
   );
 }

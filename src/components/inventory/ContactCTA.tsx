@@ -14,14 +14,15 @@ interface Props {
 
 const initial: ContactState = { success: false };
 
+/** The short quote form shown in the listing page's Request quote window. */
 export default function ContactCTA({ machineId, machineName }: Props) {
   const [state, action, pending] = useActionState(submitContactInquiry, initial);
 
   if (state.success) {
     return (
-      <div className="rounded-xl border border-border bg-muted/30 p-8 text-center">
+      <div className="py-6 text-center">
         <CheckCircleIcon className="mx-auto size-10 text-primary" />
-        <p className="mt-3 text-lg font-semibold text-foreground">Message sent!</p>
+        <p className="mt-3 text-lg font-semibold text-foreground">Request sent</p>
         <p className="mt-1 text-sm text-muted-foreground">
           We&apos;ll get back to you about the {machineName} shortly.
         </p>
@@ -30,63 +31,57 @@ export default function ContactCTA({ machineId, machineName }: Props) {
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card p-6 ring-1 ring-foreground/5">
-      <h3 className="text-lg font-semibold text-foreground">Interested in this Item?</h3>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Send us a message and we&apos;ll get back to you quickly.
-      </p>
+    <form action={action} className="mt-5 space-y-3">
+      {state.message && (
+        <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {state.message}
+        </p>
+      )}
+      <input type="hidden" name="machineId" value={machineId} />
+      <input type="hidden" name="machineName" value={machineName} />
 
-      <form action={action} className="mt-5 space-y-3">
-        {state.message && (
-          <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {state.message}
-          </p>
-        )}
-        <input type="hidden" name="machineId" value={machineId} />
-        <input type="hidden" name="machineName" value={machineName} />
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Input
-            label="Name"
-            id="name"
-            name="name"
-            required
-            placeholder="Your name"
-            error={state.errors?.name?.[0]}
-          />
-          <Input
-            label="Email"
-            id="email"
-            name="email"
-            type="email"
-            required
-            placeholder="you@example.com"
-            error={state.errors?.email?.[0]}
-          />
-        </div>
-
+      <Input
+        label="Name"
+        id="quote-name"
+        name="name"
+        required
+        autoComplete="name"
+        placeholder="Your name"
+        error={state.errors?.name?.[0]}
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input
+          label="Email"
+          id="quote-email"
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+          placeholder="you@example.com"
+          error={state.errors?.email?.[0]}
+        />
         <Input
           label="Phone (optional)"
-          id="phone"
+          id="quote-phone"
           name="phone"
           type="tel"
+          autoComplete="tel"
           placeholder="(555) 123-4567"
         />
+      </div>
+      <Textarea
+        label="Message"
+        id="quote-message"
+        name="message"
+        rows={3}
+        required
+        defaultValue={`Hi, I'm interested in the ${machineName}. `}
+        error={state.errors?.message?.[0]}
+      />
 
-        <Textarea
-          label="Message"
-          id="message"
-          name="message"
-          rows={4}
-          required
-          defaultValue={`Hi, I'm interested in the ${machineName}. `}
-          error={state.errors?.message?.[0]}
-        />
-
-        <Button type="submit" disabled={pending} className="w-full">
-          {pending ? "Sending..." : "Send Message"}
-        </Button>
-      </form>
-    </div>
+      <Button type="submit" disabled={pending} className="h-11 w-full">
+        {pending ? "Sending..." : "Send request"}
+      </Button>
+    </form>
   );
 }

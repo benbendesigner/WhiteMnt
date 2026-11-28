@@ -3,8 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getResend, CONTACT_EMAIL } from "@/lib/resend";
-import { SITE_NAME } from "@/lib/constants";
+import { getResend, CONTACT_EMAIL, CONTACT_FROM } from "@/lib/resend";
 import { auth } from "@/lib/auth";
 
 async function requireAdmin() {
@@ -55,9 +54,14 @@ export async function submitContactInquiry(
 
   const resend = getResend();
   try {
-    await resend?.emails.send({
-      from: `${SITE_NAME} <noreply@resend.dev>`,
+    if (!resend) {
+      console.warn("submitContactInquiry: RESEND_API_KEY is not set, no email sent");
+    }
+    const result = await resend?.emails.send({
+      from: CONTACT_FROM,
       to: CONTACT_EMAIL,
+      // Hitting Reply in the inbox goes straight to the buyer.
+      replyTo: data.email,
       subject: data.machineName
         ? `Inquiry about: ${data.machineName}`
         : "New contact inquiry",
@@ -71,8 +75,12 @@ export async function submitContactInquiry(
         .filter(Boolean)
         .join("\n"),
     });
-  } catch {
+    if (result?.error) {
+      console.error("submitContactInquiry email error:", result.error);
+    }
+  } catch (err) {
     // Email failure is non-fatal — inquiry is persisted in DB
+    console.error("submitContactInquiry email error:", err);
   }
 
   return { success: true, message: "Your message has been sent!" };
