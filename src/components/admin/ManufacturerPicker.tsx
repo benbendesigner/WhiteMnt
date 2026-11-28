@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { InfoIcon } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { NativeSelect } from "@/components/ui/Select";
 import { similarManufacturers } from "@/lib/manufacturers";
@@ -53,7 +54,7 @@ export default function ManufacturerPicker({ value, onChange, options, error }: 
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <Input
         label="New manufacturer *"
         id="manufacturer"
@@ -66,9 +67,15 @@ export default function ManufacturerPicker({ value, onChange, options, error }: 
         error={error}
       />
       {similar.length > 0 && (
-        <div className="rounded-control border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
-          <p className="font-semibold">Already in the list? Use the existing name so buyers find it:</p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold">
+            <InfoIcon className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            Already in the list?
+          </p>
+          <p className="mt-0.5 text-xs text-amber-900/80 dark:text-amber-100/80">
+            Use the existing name so buyers find it in one place.
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
             {similar.map((s) => (
               <button
                 key={s}
@@ -77,9 +84,9 @@ export default function ManufacturerPicker({ value, onChange, options, error }: 
                   onChange(s);
                   setAdding(false);
                 }}
-                className="rounded-full border border-amber-400 bg-white px-2.5 py-0.5 font-medium hover:bg-amber-100 dark:bg-transparent dark:hover:bg-amber-900"
+                className="inline-flex h-8 items-center rounded-full border border-amber-400 bg-white px-3 text-xs font-semibold text-amber-950 transition-colors hover:bg-amber-100 dark:bg-transparent dark:text-amber-100 dark:hover:bg-amber-900"
               >
-                {s}
+                Use {s}
               </button>
             ))}
           </div>
