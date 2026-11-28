@@ -8,6 +8,7 @@ import MachineCard from "./MachineCard";
 import LoadMoreGrid from "./LoadMoreGrid";
 import FilterSidebar from "./FilterSidebar";
 import MobileFilterBar from "./MobileFilterBar";
+import { track } from "@/lib/track-client";
 import {
   applyFilters,
   filtersToSearch,
@@ -94,6 +95,19 @@ export default function InventoryBrowser({
       setVisibleCount(PAGE_SIZE);
     }
   }, [params]);
+
+  // Searches that find nothing tell the team what people want that isn't
+  // listed. Logged once typing has settled, once per query per visit.
+  const zeroQuery = results.length === 0 ? shown.q.trim().toLowerCase() : "";
+  const loggedQueries = useRef(new Set<string>());
+  useEffect(() => {
+    if (zeroQuery.length < 2 || loggedQueries.current.has(zeroQuery)) return;
+    const t = setTimeout(() => {
+      loggedQueries.current.add(zeroQuery);
+      track("search_zero", { query: zeroQuery });
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [zeroQuery]);
 
   /* ---------- Changing filters ---------- */
 

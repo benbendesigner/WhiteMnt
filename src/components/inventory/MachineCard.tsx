@@ -48,6 +48,8 @@ machine.status === "ACTIVE" && isRecentlyListed(machine.dateListed);
   return (
     <Link
       href={`/inventory/${machine.slug}`}
+      data-track="card_click"
+      data-machine-id={machine.id}
       className="group block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow group-hover:shadow-[0_8px_24px_rgba(14,17,22,0.08)]">
