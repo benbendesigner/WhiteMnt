@@ -6,7 +6,18 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { uniqueSlug } from "@/lib/slugify";
 import { auth } from "@/lib/auth";
+import { normalizeManufacturer } from "@/lib/manufacturers";
+import { Prisma } from "@/generated/prisma/client";
 import type { ListingStatus } from "@/generated/prisma/client";
+
+/** Maps aliases (AMP, TE, Tyco/TE...) to one name and reuses an existing spelling. */
+async function canonicalManufacturer(raw: string): Promise<string> {
+  const rows = await prisma.machine.findMany({
+    select: { manufacturer: true },
+    distinct: [Prisma.MachineScalarFieldEnum.manufacturer],
+  });
+  return normalizeManufacturer(raw, rows.map((r) => r.manufacturer));
+}
 
 function requireAdmin() {
   return auth().then((session) => {
@@ -72,6 +83,7 @@ export async function createMachine(
     }
 
     const { images, specs, ...data } = parsed.data;
+    data.manufacturer = await canonicalManufacturer(data.manufacturer);
 
     const slug = await uniqueSlug(data.title, async (s) => {
       const exists = await prisma.machine.findUnique({ where: { slug: s } });
@@ -109,6 +121,7 @@ export async function updateMachine(
     }
 
     const { images, specs, ...data } = parsed.data;
+    data.manufacturer = await canonicalManufacturer(data.manufacturer);
 
     const existing = await prisma.machine.findUnique({ where: { id } });
     if (!existing) return { success: false, message: "Machine not found" };

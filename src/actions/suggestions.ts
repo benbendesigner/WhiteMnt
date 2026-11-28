@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
+import { dedupeManufacturers, normalizeManufacturer } from "@/lib/manufacturers";
 
 export interface FormSuggestions {
   manufacturers: string[];
@@ -28,22 +29,24 @@ export async function getFormSuggestions(): Promise<FormSuggestions> {
   const catsByMfg: Record<string, Set<string>> = {};
   const modelsByMfg: Record<string, Set<string>> = {};
 
+  // Group by the cleaned-up manufacturer name so aliases (AMP, TE...) share lists.
   for (const m of all) {
+    const mfg = normalizeManufacturer(m.manufacturer);
     catSet.add(m.category);
-    if (!catsByMfg[m.manufacturer]) catsByMfg[m.manufacturer] = new Set();
-    catsByMfg[m.manufacturer].add(m.category);
+    if (!catsByMfg[mfg]) catsByMfg[mfg] = new Set();
+    catsByMfg[mfg].add(m.category);
 
     if (m.model) {
       modelSet.add(m.model);
-      if (!modelsByMfg[m.manufacturer]) modelsByMfg[m.manufacturer] = new Set();
-      modelsByMfg[m.manufacturer].add(m.model);
+      if (!modelsByMfg[mfg]) modelsByMfg[mfg] = new Set();
+      modelsByMfg[mfg].add(m.model);
     }
   }
 
   const sort = (s: Set<string>) => [...s].sort((a, b) => a.localeCompare(b));
 
   return {
-    manufacturers: mfgs.map((m) => m.manufacturer),
+    manufacturers: dedupeManufacturers(mfgs.map((m) => m.manufacturer)),
     categories: sort(catSet),
     models: sort(modelSet),
     categoriesByManufacturer: Object.fromEntries(

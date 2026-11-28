@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { normalizeManufacturer } from "@/lib/manufacturers";
 
 async function requireAdmin() {
   const session = await auth();
@@ -13,7 +14,10 @@ async function requireAdmin() {
 
 const wantedSchema = z.object({
   title: z.string().min(1, "Title is required"),
-  manufacturer: z.string().min(1, "Manufacturer is required"),
+  manufacturer: z
+    .string()
+    .min(1, "Manufacturer is required")
+    .transform((v) => normalizeManufacturer(v)),
   category: z.string().min(1, "Category is required"),
   description: z.string().min(1, "Description is required"),
   status: z.enum(["ACTIVE", "CLOSED"]),

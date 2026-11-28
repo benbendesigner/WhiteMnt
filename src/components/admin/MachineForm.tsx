@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { createMachine, updateMachine, type MachineFormState } from "@/actions/machines";
 import ImageUploader, { type UploadedImage } from "./ImageUploader";
 import SpecsEditor from "./SpecsEditor";
+import ManufacturerPicker from "./ManufacturerPicker";
+import { normalizeManufacturer } from "@/lib/manufacturers";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { NativeSelect } from "@/components/ui/Select";
@@ -38,7 +40,9 @@ export default function MachineForm({ machine, suggestions }: Props) {
 
   // Field state (needed for AI draft + spec preset)
   const [title, setTitle] = useState(machine?.title ?? "");
-  const [manufacturer, setManufacturer] = useState(machine?.manufacturer ?? "");
+  const [manufacturer, setManufacturer] = useState(() =>
+    machine?.manufacturer ? normalizeManufacturer(machine.manufacturer, suggestions.manufacturers) : ""
+  );
   const [category, setCategory] = useState(machine?.category ?? "");
   const [model, setModel] = useState(machine?.model ?? "");
   const [condition, setCondition] = useState<string>(machine?.condition ?? "USED");
@@ -101,7 +105,6 @@ export default function MachineForm({ machine, suggestions }: Props) {
     if (toAdd.length > 0) setSpecRows((prev) => [...prev, ...toAdd]);
   }
 
-  const mfgListId = useId();
   const catListId = useId();
   const modelListId = useId();
 
@@ -112,9 +115,6 @@ export default function MachineForm({ machine, suggestions }: Props) {
       <input type="hidden" name="images" value={JSON.stringify(images)} />
 
       {/* Datalists — category and model filter based on selected manufacturer */}
-      <datalist id={mfgListId}>
-        {suggestions.manufacturers.map((m) => <option key={m} value={m} />)}
-      </datalist>
       <datalist id={catListId}>
         {filteredCategories.map((c) => <option key={c} value={c} />)}
       </datalist>
@@ -138,15 +138,10 @@ export default function MachineForm({ machine, suggestions }: Props) {
           error={state.errors?.title?.[0]}
         />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="Manufacturer *"
-            id="manufacturer"
-            name="manufacturer"
-            required
+          <ManufacturerPicker
             value={manufacturer}
-            onChange={(e) => handleManufacturerChange((e.target as HTMLInputElement).value)}
-            placeholder="e.g. Komax"
-            list={mfgListId}
+            onChange={handleManufacturerChange}
+            options={suggestions.manufacturers}
             error={state.errors?.manufacturer?.[0]}
           />
           <Input
