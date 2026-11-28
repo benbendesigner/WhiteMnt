@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import type { Machine, ListingStatus } from "@/generated/prisma/client";
+import type { ListingStatus } from "@/generated/prisma/client";
+import type { SerializedMachine } from "@/types";
 import { ChevronUpIcon, ChevronDownIcon, ChevronsUpDownIcon, MessageSquareIcon, StarIcon, EyeIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +16,7 @@ type SortCol = "title" | "manufacturer" | "category" | "price" | "comparablePric
 type SortDir = "asc" | "desc";
 
 interface Props {
-  machines: Machine[];
+  machines: SerializedMachine[];
   inquiryMap: Record<number, number>;
 }
 
@@ -40,7 +41,7 @@ function SaleDialog({
   open,
   onClose,
 }: {
-  machine: Machine | null;
+  machine: SerializedMachine | null;
   open: boolean;
   onClose: () => void;
 }) {
@@ -117,12 +118,12 @@ function SaleDialog({
 export default function ListingsTable({ machines, inquiryMap }: Props) {
   const [, startTransition] = useTransition();
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
-  const [saleTarget, setSaleTarget] = useState<Machine | null>(null);
+  const [saleTarget, setSaleTarget] = useState<SerializedMachine | null>(null);
   const [q, setQ] = useState("");
   const [sortCol, setSortCol] = useState<SortCol>("dateListed");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
 
-  function handleStatusChange(machine: Machine, status: ListingStatus) {
+  function handleStatusChange(machine: SerializedMachine, status: ListingStatus) {
     if (status === "SOLD") {
       setSaleTarget(machine);
       return;
@@ -130,7 +131,7 @@ export default function ListingsTable({ machines, inquiryMap }: Props) {
     startTransition(() => updateMachineStatus(machine.id, status));
   }
 
-  function handleFeaturedToggle(machine: Machine) {
+  function handleFeaturedToggle(machine: SerializedMachine) {
     startTransition(() => updateMachineFeatured(machine.id, !machine.featured));
   }
 

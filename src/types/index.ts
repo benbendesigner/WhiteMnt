@@ -1,5 +1,44 @@
 import type { Machine } from "@/generated/prisma/client";
 
+export type SerializedMachine = Omit<Machine, "price" | "comparablePrice" | "salePrice"> & {
+  price: number | null;
+  comparablePrice: number | null;
+  salePrice: number | null;
+};
+
+export function serializeMachine(m: Machine): SerializedMachine {
+  return {
+    id: m.id,
+    title: m.title,
+    slug: m.slug,
+    manufacturer: m.manufacturer,
+    category: m.category,
+    model: m.model,
+    serialNumber: m.serialNumber,
+    condition: m.condition,
+    quantity: m.quantity,
+    description: m.description,
+    price: m.price !== null ? Number(m.price) : null,
+    comparablePrice: m.comparablePrice !== null ? Number(m.comparablePrice) : null,
+    callForPrice: m.callForPrice,
+    status: m.status,
+    featured: m.featured,
+    specs: m.specs,
+    images: m.images,
+    dateListed: m.dateListed,
+    updatedAt: m.updatedAt,
+    soldAt: m.soldAt,
+    soldTo: m.soldTo,
+    salePrice: m.salePrice !== null ? Number(m.salePrice) : null,
+    soldNotes: m.soldNotes,
+    contactEmail: m.contactEmail,
+    contactPhone: m.contactPhone,
+    contactNote: m.contactNote,
+    metaDescription: m.metaDescription,
+    views: m.views,
+  };
+}
+
 export type MachineImage = {
   cloudinaryId: string;
   altText?: string | null;

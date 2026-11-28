@@ -9,13 +9,12 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { NativeSelect } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
-import type { Machine } from "@/generated/prisma/client";
-import type { MachineImage } from "@/types";
+import type { MachineImage, SerializedMachine } from "@/types";
 import type { FormSuggestions } from "@/actions/suggestions";
 import { SPEC_PRESETS } from "@/lib/constants";
 
 interface Props {
-  machine?: Machine;
+  machine?: SerializedMachine;
   suggestions: FormSuggestions;
 }
 

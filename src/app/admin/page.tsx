@@ -4,6 +4,7 @@ import ListingsTable from "@/components/admin/ListingsTable";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PlusIcon, DownloadIcon } from "lucide-react";
+import { serializeMachine } from "@/types";
 
 export default async function AdminDashboard() {
   const [machines, inquiryGroups] = await Promise.all([
@@ -58,7 +59,7 @@ export default async function AdminDashboard() {
       </div>
 
       <div className="mt-6">
-        <ListingsTable machines={machines} inquiryMap={inquiryMap} />
+        <ListingsTable machines={machines.map(serializeMachine)} inquiryMap={inquiryMap} />
       </div>
     </div>
   );
