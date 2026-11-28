@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import MachineForm from "@/components/admin/MachineForm";
+import DeleteListingButton from "@/components/admin/DeleteListingButton";
 import { getFormSuggestions } from "@/actions/suggestions";
 import { serializeMachine } from "@/types";
 
@@ -22,6 +23,7 @@ export default async function EditMachinePage({
         Edit: {machine.title}
       </h1>
       <MachineForm machine={serializeMachine(machine)} suggestions={suggestions} />
+      <DeleteListingButton id={machine.id} title={machine.title} isDraft={machine.status === "DRAFT"} />
     </div>
   );
 }
