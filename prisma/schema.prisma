@@ -125,6 +125,9 @@ model ListingEvent {
   source    String?
   /// Search text, for search_zero events only
   query     String?
+  /// Approximate location from Vercel's edge (ISO country, e.g. "US"; region code, e.g. "OH"). No IP is stored.
+  country   String?
+  region    String?
   visitorId String
   createdAt DateTime @default(now())
 
