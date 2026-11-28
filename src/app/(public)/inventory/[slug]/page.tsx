@@ -117,35 +117,58 @@ export default async function MachinePage({
           {/* ── Right: sticky panel ── */}
           <div className="flex flex-col gap-8 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto">
 
-            {/* Title + price */}
+            {/* Title + status */}
             <div>
               <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-                <h1 className="flex-1 text-2xl font-black leading-tight tracking-tight text-foreground sm:text-3xl">
+                <h1 className="flex-1 text-[28px] font-bold leading-tight tracking-[-0.03em] text-foreground sm:text-[36px]">
                   {machine.title}
                 </h1>
                 <StatusBadge status={machine.status} />
               </div>
-              {!machine.callForPrice && (
-                <PriceDisplay
-                  price={machine.price}
-                  callForPrice={false}
-                  className="mt-2 text-2xl font-black"
-                />
-              )}
             </div>
 
-            {/* Listing details info card */}
-            <div className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                Listing details
-              </p>
-              <dl className="divide-y divide-dashed divide-border">
+            {/* Price / contact box */}
+            <div className="rounded-xl border border-border bg-card p-5">
+              {machine.callForPrice || !machine.price ? (
+                <>
+                  <p className="text-[20px] font-bold text-foreground">Contact for price</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    We&apos;ll quote it with shipping to your shop.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <PriceDisplay
+                    price={machine.price}
+                    callForPrice={false}
+                    className="text-[26px] font-black"
+                  />
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Contact us to arrange shipping to your shop.
+                  </p>
+                </>
+              )}
+              <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+                <a
+                  href="#contact"
+                  className="flex h-11 flex-1 items-center justify-center rounded-control bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
+                >
+                  Request a quote →
+                </a>
+                <a
+                  href="tel:4019433777"
+                  className="flex h-11 items-center justify-center rounded-control border border-border bg-transparent px-5 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+                >
+                  Call 401-943-3777
+                </a>
+              </div>
+            </div>
+
+            {/* Listing details */}
+            <div>
+              <span className="eyebrow mb-3 block">Details</span>
+              <dl className="divide-y divide-border">
                 {[
-                  machine.callForPrice
-                    ? { label: "Price", value: "Contact for price" }
-                    : machine.price
-                    ? { label: "Price", value: `$${Number(machine.price).toLocaleString("en-US")}` }
-                    : null,
                   { label: "Manufacturer", value: machine.manufacturer },
                   { label: "Category", value: machine.category },
                   machine.model ? { label: "Model", value: machine.model } : null,
@@ -163,9 +186,9 @@ export default async function MachinePage({
                 ]
                   .filter(Boolean)
                   .map((row) => (
-                    <div key={row!.label} className="flex items-baseline justify-between gap-4 py-2">
-                      <dt className="shrink-0 text-xs text-muted-foreground">{row!.label}</dt>
-                      <dd className="text-right text-sm font-medium text-foreground">{row!.value}</dd>
+                    <div key={row!.label} className="flex items-baseline justify-between gap-4 py-2.5">
+                      <dt className="shrink-0 text-xs font-semibold text-muted-foreground">{row!.label}</dt>
+                      <dd className="text-right text-[15px] font-medium text-foreground">{row!.value}</dd>
                     </div>
                   ))}
               </dl>
@@ -179,7 +202,7 @@ export default async function MachinePage({
             {/* Specs */}
             {machine.specs && (
               <div>
-                <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Specifications</h2>
+                <span className="eyebrow mb-3 block">Specifications</span>
                 <SpecsTable specs={machine.specs} />
               </div>
             )}
@@ -187,15 +210,17 @@ export default async function MachinePage({
             {/* Description */}
             {machine.description && (
               <div>
-                <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Description</h2>
-                <p className="text-sm leading-relaxed text-foreground/80 whitespace-pre-line">
+                <span className="eyebrow mb-3 block">About this machine</span>
+                <p className="text-[15px] leading-relaxed text-foreground/80 whitespace-pre-line">
                   {machine.description}
                 </p>
               </div>
             )}
 
             {/* Contact form */}
-            <ContactCTA machineId={machine.id} machineName={machine.title} />
+            <section id="contact">
+              <ContactCTA machineId={machine.id} machineName={machine.title} />
+            </section>
           </div>
         </div>
       </div>

@@ -8,9 +8,9 @@ import { Separator } from "@/components/ui/separator";
 import { SITE_NAME } from "@/lib/constants";
 
 const navLinks = [
-  { href: "/#about", label: "About" },
   { href: "/inventory", label: "Inventory" },
   { href: "/wanted", label: "Wanted" },
+  { href: "/#about", label: "About" },
   { href: "/contact", label: "Contact" },
 ];
 
@@ -24,7 +24,7 @@ export default function Navbar() {
           that can blank the bar out entirely. At 98% opacity the blur was not
           buying anything visually. */}
       <div className="border-b border-border bg-background">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-5 py-4 sm:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-5 py-3 sm:px-8">
           <Link href="/" className="flex flex-col gap-0.5 leading-tight">
             <span className="text-xl font-bold whitespace-nowrap tracking-[-0.035em] text-foreground sm:text-2xl">
               {SITE_NAME}
@@ -47,8 +47,14 @@ export default function Navbar() {
           </nav>
 
           <div className="hidden items-center gap-3 lg:flex">
+            <a
+              href="tel:3153912534"
+              className="text-[15px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              315-391-2534
+            </a>
             <Button render={<Link href="/inventory" />}>
-              Browse inventory
+              Browse Inventory
             </Button>
           </div>
 
@@ -88,7 +94,7 @@ export default function Navbar() {
             ))}
             <Separator className="my-2" />
             <Button className="mt-2" render={<Link href="/inventory" onClick={() => setOpen(false)} />}>
-              Browse inventory
+              Browse Inventory
             </Button>
           </nav>
         </div>

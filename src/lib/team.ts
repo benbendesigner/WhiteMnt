@@ -1,4 +1,4 @@
-import { GlobeIcon, MailIcon, PhoneIcon, SmartphoneIcon, type LucideIcon } from "lucide-react";
+import { GlobeIcon, MailIcon, PhoneIcon, type LucideIcon } from "lucide-react";
 
 export type Contact = {
   icon: LucideIcon;
@@ -43,7 +43,6 @@ export const team = [
     ],
     contacts: [
       phone("Office", "401-943-3777"),
-      phone("Mobile", "401-225-3777", SmartphoneIcon),
       email("marty137@aol.com"),
       website("commissionbrokers.com"),
     ],
@@ -59,7 +58,7 @@ export const team = [
       "Today, Alan brings that same responsive, knowledgeable, and dedicated service to wire assembly operations throughout New England and beyond. Supported by an expanded portfolio of machinery, parts, and brokering services, his top priority is to understand each client's specific production needs, act as a trusted technical partner, and help their business succeed.",
     ],
     contacts: [
-      phone("Mobile", "315-391-2534", SmartphoneIcon),
+      phone("Office", "315-391-2534"),
       email("whitemtnrep@gmail.com"),
       website("www.whitemtnrep.com"),
     ],

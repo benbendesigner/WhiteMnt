@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { LinkIcon, CheckIcon } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 
 export default function CopyLinkButton() {
   const [copied, setCopied] = useState(false);
@@ -17,16 +18,13 @@ export default function CopyLinkButton() {
   }
 
   return (
-    <button
-      onClick={handleCopy}
-      className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-    >
+    <Button variant="outline" size="sm" onClick={handleCopy}>
       {copied ? (
-        <CheckIcon className="size-3.5 text-green-500" />
+        <CheckIcon className="size-3.5 text-primary" />
       ) : (
         <LinkIcon className="size-3.5" />
       )}
       {copied ? "Copied!" : "Copy link"}
-    </button>
+    </Button>
   );
 }

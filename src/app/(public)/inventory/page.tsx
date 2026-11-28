@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { SearchIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import LoadMoreGrid from "@/components/inventory/LoadMoreGrid";
 import MachineCard from "@/components/inventory/MachineCard";
@@ -80,15 +81,16 @@ async function getFilterOptions() {
       select: { category: true },
       distinct: [Prisma.MachineScalarFieldEnum.category],
     }),
-    prisma.machine.findMany({
+    prisma.machine.groupBy({
+      by: ["manufacturer"],
       where: { status: { in: ["ACTIVE", "PENDING"] } },
-      select: { manufacturer: true },
-      distinct: [Prisma.MachineScalarFieldEnum.manufacturer],
+      _count: { _all: true },
+      orderBy: { _count: { manufacturer: "desc" } },
     }),
   ]);
   return {
     categories: cats.map((c) => c.category).sort(),
-    manufacturers: mfgs.map((m) => m.manufacturer).sort(),
+    manufacturers: mfgs.map((m) => m.manufacturer),
   };
 }
 
@@ -154,18 +156,49 @@ export default async function InventoryPage({
   const featuredWithImages = featured.map(toCardData);
   const machinesWithImages = machines.map(toCardData);
 
+  const q = params.q ?? "";
+
   return (
     <>
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
-          Equipment inventory
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Based in New England — shipping worldwide.
-        </p>
+      {/* Page header */}
+      <div className="border-b border-border">
+        <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
+          <h1 className="text-[36px] font-bold tracking-[-0.04em] text-foreground sm:text-[44px] sm:leading-[1.05]">
+            Inventory
+          </h1>
+          <p className="mt-1 text-base text-muted-foreground">
+            {total} machine{total !== 1 ? "s" : ""} available
+          </p>
 
-        <div className="mt-8 flex flex-col gap-8 lg:flex-row">
-          <aside className="hidden w-full lg:block lg:w-64 lg:flex-shrink-0">
+          <form action="/inventory" method="get" role="search" className="mt-6 flex gap-2.5 sm:max-w-xl">
+            {/* preserve non-search params */}
+            {params.category && <input type="hidden" name="category" value={params.category} />}
+            {params.manufacturer && <input type="hidden" name="manufacturer" value={params.manufacturer} />}
+            {params.sort && params.sort !== "newest" && <input type="hidden" name="sort" value={params.sort} />}
+            <label className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-control border border-input bg-card px-4 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
+              <SearchIcon className="size-4 shrink-0 text-muted-foreground" strokeWidth={2} aria-hidden />
+              <span className="sr-only">Search inventory</span>
+              <input
+                type="search"
+                name="q"
+                defaultValue={q}
+                placeholder="Search model, manufacturer or part number"
+                className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              />
+            </label>
+            <button
+              type="submit"
+              className="h-12 shrink-0 rounded-control bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
+            >
+              Search
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+        <div className="flex flex-col gap-8 lg:flex-row">
+          <aside className="hidden w-full lg:block lg:w-60 lg:flex-shrink-0">
             <Suspense fallback={null}>
               <SearchAndFilter
                 categories={categories}
@@ -173,6 +206,7 @@ export default async function InventoryPage({
                 categoryCounts={categoryCounts}
                 manufacturerCounts={manufacturerCounts}
                 total={total}
+                showSearch={false}
               />
             </Suspense>
           </aside>
@@ -180,9 +214,7 @@ export default async function InventoryPage({
           <div className="flex-1 pb-24 lg:pb-0">
             {featuredWithImages.length > 0 && (
               <section className="mb-10">
-                <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-primary">
-                  Featured
-                </p>
+                <span className="eyebrow mb-4 block">Featured</span>
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {featuredWithImages.map((m) => (
                     <MachineCard key={m.id} machine={m} />
@@ -196,8 +228,8 @@ export default async function InventoryPage({
                 through to its "no machines found" state. */}
             {(machinesWithImages.length > 0 || featuredWithImages.length === 0) && (
               <>
-                <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  {featuredWithImages.length > 0 ? "More equipment" : "Latest"}
+                <p className="mb-4 text-xs font-semibold text-muted-foreground">
+                  {featuredWithImages.length > 0 ? "More equipment" : "All equipment"}
                 </p>
                 <LoadMoreGrid machines={machinesWithImages} initialCount={INITIAL_COUNT} />
               </>
@@ -214,7 +246,6 @@ export default async function InventoryPage({
           />
         </Suspense>
       </div>
-
     </>
   );
 }
