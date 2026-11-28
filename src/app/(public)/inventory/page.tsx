@@ -5,7 +5,6 @@ import LoadMoreGrid from "@/components/inventory/LoadMoreGrid";
 import MachineCard from "@/components/inventory/MachineCard";
 import SearchAndFilter from "@/components/inventory/SearchAndFilter";
 import MobileFilterBar from "@/components/inventory/MobileFilterBar";
-import NewsletterSignup from "@/components/home/NewsletterSignup";
 import type { FilterParams } from "@/types";
 import { Prisma } from "@/generated/prisma/client";
 import { SITE_NAME } from "@/lib/constants";
@@ -216,7 +215,6 @@ export default async function InventoryPage({
         </Suspense>
       </div>
 
-      <NewsletterSignup />
     </>
   );
 }

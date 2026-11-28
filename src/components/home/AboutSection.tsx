@@ -1,49 +1,63 @@
 import Image from "next/image";
-import ContactLinks from "@/components/ContactLinks";
+import SectionHeader from "@/components/ui/SectionHeader";
 import { team } from "@/lib/team";
 
 export default function AboutSection() {
   return (
-    <section id="about" className="bg-background px-4 py-20 sm:px-6">
-      <div className="mx-auto max-w-7xl">
-        <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-          Who we are
-        </p>
-        <h2 className="mt-2 text-3xl font-black tracking-tight text-foreground sm:text-4xl">
-          About Us
-        </h2>
+    <section id="about" className="scroll-mt-20 border-y border-border bg-card">
+      <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-11 sm:gap-10 sm:px-8 sm:py-24">
+        <SectionHeader
+          eyebrow="Who we are"
+          title={
+            <>
+              Talk to the people <br className="hidden sm:inline" />
+              who know the machines.
+            </>
+          }
+        />
 
-        <div className="mt-12 divide-y divide-border">
+        <div className="grid gap-5 md:grid-cols-2 md:gap-6">
           {team.map((person) => (
-            <article
-              key={person.name}
-              className="grid items-start gap-8 py-12 first:pt-0 last:pb-0 md:grid-cols-[16rem_minmax(0,1fr)] md:gap-10 lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-14"
-            >
-              <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-2xl ring-1 ring-border md:mx-0 md:max-w-none">
+            <article key={person.name} className="flex flex-col overflow-hidden rounded-xl bg-background">
+              <div className="relative h-[220px] sm:h-[300px] lg:h-[360px]">
                 <Image
                   src={person.photo}
                   alt={person.photoAlt}
                   fill
-                  sizes="(min-width: 1024px) 352px, (min-width: 768px) 256px, 384px"
+                  sizes="(min-width: 768px) 50vw, 100vw"
                   className={`object-cover ${person.photoPosition}`}
                 />
               </div>
 
-              <div>
-                <h3 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
-                  {person.name}
-                </h3>
-                <p className="mt-1 text-sm font-medium text-primary">{person.title}</p>
+              <div className="flex flex-1 flex-col gap-3 p-5 sm:gap-5 sm:p-8">
+                <div className="flex flex-col gap-1">
+                  <h3 className="text-[22px] tracking-[-0.02em] sm:text-[28px]">{person.name}</h3>
+                  <p className="text-[13px] font-semibold text-muted-foreground sm:text-xs sm:text-foreground/80">
+                    {person.title}
+                  </p>
+                </div>
                 {person.bio.map((para, i) => (
-                  <p key={i} className="mt-4 text-base leading-relaxed text-muted-foreground">
+                  <p key={i} className="text-[15px] leading-relaxed text-foreground/85">
                     {para}
                   </p>
                 ))}
 
-                <ContactLinks
-                  contacts={person.contacts}
-                  className="mt-6 border-t border-border pt-6 sm:grid-cols-2"
-                />
+                <ul className="mt-auto flex flex-col pt-1">
+                  {person.contacts.map((c) => (
+                    <li key={c.href} className="border-t border-border">
+                      <a
+                        href={c.href}
+                        {...(c.external && { target: "_blank", rel: "noopener noreferrer" })}
+                        className="group flex min-h-11 items-center justify-between gap-3 py-2"
+                      >
+                        <span className="text-[13px] font-semibold text-muted-foreground sm:text-xs">{c.label}</span>
+                        <span className="min-w-0 truncate text-[15px] font-medium underline-offset-4 group-hover:text-primary group-hover:underline">
+                          {c.value}
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </article>
           ))}

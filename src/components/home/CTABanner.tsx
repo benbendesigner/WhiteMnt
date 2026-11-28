@@ -1,40 +1,35 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
-import { SearchIcon } from "lucide-react";
-import NewsletterSignup from "./NewsletterSignup";
 
+/** Green "We're actively buying" band. */
 export default function CTABanner() {
   return (
-    <section className="border-y border-border bg-muted/40 px-4 py-14 sm:px-6">
-      <div className="relative mx-auto grid max-w-5xl gap-10 md:grid-cols-2 md:gap-0">
-        {/* Buying / Wanted */}
-        <div className="flex flex-col items-center text-center md:items-start md:pr-16 md:text-left">
-          <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <SearchIcon className="size-5" />
-          </div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-            Selling equipment?
-          </p>
-          <h2 className="mt-1 text-2xl font-black tracking-tight text-foreground">
-            We&apos;re Actively Buying
+    <section className="bg-primary text-primary-foreground">
+      <div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-11 sm:px-8 sm:py-20 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex max-w-[720px] flex-col gap-3.5">
+          <span className="text-[13px] font-semibold text-white/80 sm:text-xs">Selling equipment?</span>
+          <h2 className="text-[34px] leading-[1.05] tracking-[-0.035em] sm:text-[56px] sm:tracking-[-0.04em]">
+            We&apos;re actively buying.
           </h2>
-          <p className="mt-3 text-sm text-muted-foreground">
-            We&apos;re always looking to purchase quality used wire processing equipment. Browse
-            our wanted list — if you have something we&apos;re after, get in touch.
+          <p className="text-[15.5px] leading-normal text-white/85 sm:text-[17px]">
+            Single machines, a shelf of applicators, or a whole plant. Browse our wanted list or
+            tell us what you have.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Button render={<Link href="/wanted" />}>View Wanted List</Button>
-            <Button variant="outline" render={<Link href="/contact" />}>Contact Us</Button>
-          </div>
         </div>
-
-        {/* Divider */}
-        <div className="border-t border-border md:hidden" />
-        <div className="absolute left-1/2 top-0 hidden h-full w-px -translate-x-1/2 bg-border md:block" />
-
-        {/* Newsletter */}
-        <div className="md:pl-16">
-          <NewsletterSignup inline />
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <Button
+            className="h-13 bg-background px-6 text-base text-foreground hover:bg-white sm:h-12 sm:text-[15px]"
+            render={<Link href="/wanted" />}
+          >
+            View wanted list →
+          </Button>
+          <Button
+            variant="outline"
+            className="h-13 border-white bg-transparent px-6 text-base text-white hover:border-white hover:bg-white/10 hover:text-white sm:h-12 sm:text-[15px]"
+            render={<Link href="/contact" />}
+          >
+            Contact us
+          </Button>
         </div>
       </div>
     </section>

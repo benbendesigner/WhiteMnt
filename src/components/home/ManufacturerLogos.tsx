@@ -1,52 +1,40 @@
 const manufacturers = [
-  { name: "Komax",        detail: "Wire Processing" },
-  { name: "Schleuniger",  detail: "Stripping & Cutting" },
-  { name: "Metzner",      detail: "Cutting Systems" },
-  { name: "Artos",        detail: "Wire Processing" },
-  { name: "Carpenter",    detail: "Mfg. Co." },
-  { name: "Eraser",       detail: "Wire Prep" },
-  { name: "Mecal",        detail: "Crimping" },
-  { name: "Spectrum",     detail: "Technologies" },
-  { name: "Laselec",      detail: "Laser Marking" },
-  { name: "Cirris",       detail: "Test Systems" },
+  { name: "Komax",       detail: "Wire processing" },
+  { name: "Schleuniger", detail: "Stripping & cutting" },
+  { name: "Metzner",     detail: "Cutting systems" },
+  { name: "Artos",       detail: "Wire processing" },
+  { name: "Carpenter",   detail: "Mfg. Co." },
+  { name: "Eraser",      detail: "Wire prep" },
+  { name: "Mecal",       detail: "Crimping" },
+  { name: "Spectrum",    detail: "Technologies" },
+  { name: "Laselec",     detail: "Laser marking" },
+  { name: "Cirris",      detail: "Test systems" },
 ];
-
-// Duplicate the list so the marquee loops seamlessly
-const items = [...manufacturers, ...manufacturers];
 
 export default function ManufacturerLogos() {
   return (
-    <section className="border-y border-border bg-muted/40 py-10 overflow-hidden">
-      <div className="mx-auto mb-6 max-w-7xl px-4 sm:px-6">
-        <p className="text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+    <section className="border-y border-border bg-card">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-7 sm:px-8 lg:gap-6 lg:py-10">
+        <span className="text-[13px] font-semibold text-muted-foreground sm:text-xs">
           Equipment we buy &amp; sell
-        </p>
-      </div>
-
-      {/* Marquee track */}
-      <div className="relative">
-        {/* Fade edges */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-muted/40 to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-muted/40 to-transparent" />
-
-        <div
-          className="flex w-max gap-10"
-          style={{ animation: "marquee 32s linear infinite" }}
-        >
-          {items.map((mfg, i) => (
-            <div
-              key={i}
-              className="flex w-40 flex-shrink-0 flex-col items-center justify-center gap-0.5 select-none"
+        </span>
+        {/* 2 → 5 columns. Rules run along the top on small screens and
+            down the left once the row is wide enough to read as a strip. */}
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-5 sm:gap-x-4 lg:gap-x-0 lg:gap-x-0 lg:gap-y-2">
+          {manufacturers.map((m) => (
+            <li
+              key={m.name}
+              className="flex flex-col gap-0.5 border-t border-border py-2.5 lg:gap-1 lg:border-t-0 lg:border-l lg:px-5 lg:py-3.5"
             >
-              <span className="text-lg font-black tracking-tight text-foreground/70">
-                {mfg.name}
+              <span className="text-lg font-bold tracking-[-0.02em] lg:text-2xl lg:tracking-[-0.01em]">
+                {m.name}
               </span>
-              <span className="text-[10px] font-medium text-muted-foreground">
-                {mfg.detail}
+              <span className="text-[12.5px] text-muted-foreground lg:text-xs lg:font-semibold lg:text-foreground/70">
+                {m.detail}
               </span>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   );

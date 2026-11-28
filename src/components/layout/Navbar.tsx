@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { MenuIcon, XIcon } from "lucide-react";
+import { MenuIcon, SearchIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Separator } from "@/components/ui/separator";
 import { SITE_NAME } from "@/lib/constants";
@@ -23,34 +23,46 @@ export default function Navbar() {
           rendering bugs with backdrop-filter inside a position:sticky element
           that can blank the bar out entirely. At 98% opacity the blur was not
           buying anything visually. */}
-      <div className="border-b border-foreground/15 bg-background">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link href="/" className="flex flex-col leading-tight">
-            <span className="text-base font-black tracking-wide text-foreground">
+      <div className="border-b border-border bg-background">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-5 py-4 sm:px-8">
+          <Link href="/" className="flex flex-col gap-0.5 leading-tight">
+            <span className="text-xl font-bold whitespace-nowrap tracking-[-0.035em] text-foreground sm:text-2xl">
               {SITE_NAME}
             </span>
-            <span className="text-[10px] font-medium tracking-wide text-muted-foreground">
+            <span className="text-xs font-semibold text-muted-foreground">
               Wire Processing Equipment
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-0.5 md:flex">
+          <nav className="hidden items-center gap-9 lg:flex">
             {navLinks.map((l) => (
-              <Button key={l.href} variant="ghost" size="sm" render={<Link href={l.href} />}>
+              <Link
+                key={l.href}
+                href={l.href}
+                className="text-[15px] font-medium text-foreground transition-colors hover:text-primary"
+              >
                 {l.label}
-              </Button>
+              </Link>
             ))}
           </nav>
 
-          <div className="hidden items-center gap-3 md:flex">
-            <Button size="sm" render={<Link href="/inventory" />}>
-              Browse Inventory
+          <div className="hidden items-center gap-3 lg:flex">
+            <Button render={<Link href="/inventory" />}>
+              Browse inventory
             </Button>
           </div>
 
-          <div className="flex items-center md:hidden">
+          <div className="flex items-center gap-2 lg:hidden">
+            <Link
+              href="/inventory"
+              aria-label="Search inventory"
+              className="flex size-11 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-accent"
+            >
+              <SearchIcon className="size-[18px]" strokeWidth={2} />
+            </Link>
             <button
-              className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              aria-expanded={open}
+              className="flex size-11 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-accent"
               onClick={() => setOpen(!open)}
               aria-label="Toggle menu"
             >
@@ -62,21 +74,21 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {open && (
-        <div className="border-b bg-background md:hidden">
-          <nav className="flex flex-col px-4 py-3">
+        <div className="border-b border-border bg-background lg:hidden">
+          <nav className="flex flex-col px-5 py-3">
             {navLinks.map((l) => (
               <Link
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
-                className="py-2.5 text-sm font-medium text-foreground/70 transition-colors hover:text-primary"
+                className="py-3 text-base font-medium text-foreground transition-colors hover:text-primary"
               >
                 {l.label}
               </Link>
             ))}
             <Separator className="my-2" />
-            <Button size="sm" className="mt-1" render={<Link href="/inventory" onClick={() => setOpen(false)} />}>
-              Browse Inventory
+            <Button className="mt-2" render={<Link href="/inventory" onClick={() => setOpen(false)} />}>
+              Browse inventory
             </Button>
           </nav>
         </div>

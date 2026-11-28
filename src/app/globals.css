@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--app-font-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
+  --font-heading: var(--app-font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -34,6 +34,15 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+
+  /* Modern Trade additions */
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-primary-soft: var(--primary-soft);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -41,71 +50,103 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* Buttons, inputs, tags: pill on the public site, square-ish in admin */
+  --radius-control: var(--control-radius);
 }
 
-/* ─── Industrial Monochrome + Orange Accent Theme ───────────────── */
+/* Forest primary scale — static, usable anywhere (bg-forest-100 etc.) */
+@theme {
+  --color-forest-50:  #F4F8F6;
+  --color-forest-100: #E4EDE9;
+  --color-forest-200: #C4D9CF;
+  --color-forest-300: #A0C1B2;
+  --color-forest-400: #77A691;
+  --color-forest-500: #538F74;
+  --color-forest-600: #347A5A;
+  --color-forest-700: #1D6B48;
+  --color-forest-800: #1A5A3D;
+  --color-forest-900: #174832;
 
-/* Hex fallbacks for Safari < 15.4 which lacks oklch() support */
+  --color-ember-50:  #FAF4F1;
+  --color-ember-100: #F4E4DD;
+  --color-ember-200: #E8C6B7;
+  --color-ember-300: #DBA48C;
+  --color-ember-400: #CC7E5C;
+  --color-ember-500: #BF5E33;
+  --color-ember-600: #B4410F;
+  --color-ember-700: #96370E;
+  --color-ember-800: #772E0E;
+  --color-ember-900: #59240D;
+
+  --color-ink: #0E1116;
+}
+
+/* ─── Modern Trade · Forest (default / public site) ──────────────── */
+
 :root {
-  --background:          #f7f7f7;
-  --foreground:          #171717;
-  --card:                #ffffff;
-  --card-foreground:     #171717;
-  --popover:             #ffffff;
-  --popover-foreground:  #171717;
-  --primary:             #2e7d46;
-  --primary-foreground:  #ffffff;
-  --secondary:           #ededed;
-  --secondary-foreground:#262626;
-  --muted:               #efefef;
-  --muted-foreground:    #787878;
-  --accent:              #ebebeb;
-  --accent-foreground:   #1f1f1f;
-  --destructive:         #dc2626;
-  --border:              #dedede;
-  --input:               #dedede;
-  --ring:                #2e7d46;
-  --radius:              0.375rem;
-  --sidebar:             #f2f2f2;
-  --sidebar-foreground:  #171717;
-  --sidebar-primary:     #2e7d46;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent:      #e8e8e8;
-  --sidebar-accent-foreground: #262626;
-  --sidebar-border:      #dedede;
-  --sidebar-ring:        #c47a1a;
+  --app-font-sans:       var(--font-dm-sans), var(--font-geist-sans), system-ui, sans-serif;
+
+  --background:          #F4F5F7;   /* Ground */
+  --foreground:          #0E1116;   /* Ink */
+  --card:                #FFFFFF;   /* Surface */
+  --card-foreground:     #0E1116;
+  --popover:             #FFFFFF;
+  --popover-foreground:  #0E1116;
+  --primary:             #1D6B48;   /* Forest 700 */
+  --primary-foreground:  #FFFFFF;
+  --primary-soft:        #E4EDE9;   /* Forest 100 — tags, icon tiles */
+  --secondary:           #E6E7EA;
+  --secondary-foreground:#0E1116;
+  --muted:               #ECEDF0;
+  --muted-foreground:    #5C6470;
+  --accent:              #E6E7EA;
+  --accent-foreground:   #0E1116;
+  --highlight:           #B4410F;   /* Burnt orange — new listings, callouts */
+  --highlight-foreground:#FFFFFF;
+  --highlight-soft:      #F4E4DD;
+  --destructive:         #B42318;
+  --warning:             #8A5A00;
+  --info:                #2B5C8A;
+  --border:              rgba(14, 17, 22, 0.14);
+  --input:               rgba(14, 17, 22, 0.28);
+  --ring:                #1D6B48;
+  --radius:              0.75rem;   /* cards: rounded-xl ≈ 16px */
+  --control-radius:      9999px;
+  --sidebar:             #F4F5F7;
+  --sidebar-foreground:  #0E1116;
+  --sidebar-primary:     #1D6B48;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent:      #E6E7EA;
+  --sidebar-accent-foreground: #0E1116;
+  --sidebar-border:      rgba(14, 17, 22, 0.14);
+  --sidebar-ring:        #1D6B48;
 }
 
-/* Progressive enhancement: oklch for modern browsers */
-@supports (color: oklch(0 0 0)) {
-  :root {
-    --background:          oklch(0.97 0 0);
-    --foreground:          oklch(0.09 0 0);
-    --card:                oklch(1    0 0);
-    --card-foreground:     oklch(0.09 0 0);
-    --popover:             oklch(1    0 0);
-    --popover-foreground:  oklch(0.09 0 0);
-    --primary:             oklch(0.54 0.16 148);
-    --primary-foreground:  oklch(1    0    0);
-    --secondary:           oklch(0.93 0 0);
-    --secondary-foreground:oklch(0.15 0 0);
-    --muted:               oklch(0.94 0 0);
-    --muted-foreground:    oklch(0.47 0 0);
-    --accent:              oklch(0.92 0 0);
-    --accent-foreground:   oklch(0.12 0 0);
-    --destructive:         oklch(0.577 0.245 27.325);
-    --border:              oklch(0.87 0 0);
-    --input:               oklch(0.87 0 0);
-    --ring:                oklch(0.54 0.16 148);
-    --sidebar:             oklch(0.95 0 0);
-    --sidebar-foreground:  oklch(0.09 0 0);
-    --sidebar-primary:     oklch(0.54 0.16 148);
-    --sidebar-primary-foreground: oklch(1 0 0);
-    --sidebar-accent:      oklch(0.91 0 0);
-    --sidebar-accent-foreground: oklch(0.15 0 0);
-    --sidebar-border:      oklch(0.87 0 0);
-    --sidebar-ring:        oklch(0.66 0.21 38);
-  }
+/* ─── Legacy admin theme — previous Industrial Monochrome look ───── */
+
+.theme-legacy {
+  --app-font-sans:       var(--font-geist-sans), system-ui, sans-serif;
+  --background:          oklch(0.97 0 0);
+  --foreground:          oklch(0.09 0 0);
+  --card:                oklch(1    0 0);
+  --card-foreground:     oklch(0.09 0 0);
+  --popover:             oklch(1    0 0);
+  --popover-foreground:  oklch(0.09 0 0);
+  --primary:             oklch(0.54 0.16 148);
+  --primary-foreground:  oklch(1    0    0);
+  --secondary:           oklch(0.93 0 0);
+  --secondary-foreground:oklch(0.15 0 0);
+  --muted:               oklch(0.94 0 0);
+  --muted-foreground:    oklch(0.47 0 0);
+  --accent:              oklch(0.92 0 0);
+  --accent-foreground:   oklch(0.12 0 0);
+  --destructive:         oklch(0.577 0.245 27.325);
+  --border:              oklch(0.87 0 0);
+  --input:               oklch(0.87 0 0);
+  --ring:                oklch(0.54 0.16 148);
+  --radius:              0.375rem;
+  --control-radius:      0.375rem;
+  font-family: var(--app-font-sans);
 }
 
 @keyframes marquee {
@@ -125,7 +166,15 @@
     @apply font-sans;
   }
   h1, h2, h3, h4, h5, h6 {
-    @apply font-heading font-bold tracking-tight;
+    @apply font-heading font-bold;
+    letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /* Small semibold label above section titles */
+  .eyebrow {
+    @apply text-xs font-semibold text-primary;
   }
 }

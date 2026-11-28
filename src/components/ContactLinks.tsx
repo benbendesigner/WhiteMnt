@@ -10,7 +10,7 @@ export default function ContactLinks({ contacts, className = "" }: { contacts: C
             {...(c.external && { target: "_blank", rel: "noopener noreferrer" })}
             className="group flex items-center gap-3"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
               <c.icon className="size-4" aria-hidden />
             </span>
             <span className="min-w-0">
