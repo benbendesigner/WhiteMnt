@@ -147,6 +147,13 @@ export default async function InventoryPage({
     getCounts(params),
   ]);
 
+  // Hide manufacturers with no matches for the current search/category
+  // (keep the selected one so it can be cleared).
+  const selectedMfg = (params.manufacturer ?? "").toLowerCase();
+  const visibleManufacturers = manufacturers.filter(
+    (m) => (manufacturerCounts[m] ?? 0) > 0 || m.toLowerCase() === selectedMfg
+  );
+
   const toCardData = (m: (typeof machines)[number]) => ({
     id: m.id,
     slug: m.slug,
@@ -211,7 +218,7 @@ export default async function InventoryPage({
             <Suspense fallback={null}>
               <SearchAndFilter
                 categories={categories}
-                manufacturers={manufacturers}
+                manufacturers={visibleManufacturers}
                 categoryCounts={categoryCounts}
                 manufacturerCounts={manufacturerCounts}
                 total={total}
@@ -249,7 +256,7 @@ export default async function InventoryPage({
         <Suspense fallback={null}>
           <MobileFilterBar
             categories={categories}
-            manufacturers={manufacturers}
+            manufacturers={visibleManufacturers}
             categoryCounts={categoryCounts}
             manufacturerCounts={manufacturerCounts}
           />
