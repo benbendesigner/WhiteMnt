@@ -6,6 +6,12 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 
+/** The public /wanted page is statically cached, so refresh it with the admin list. */
+function revalidateWanted() {
+  revalidatePath("/admin/wanted");
+  revalidatePath("/wanted");
+}
+
 async function requireAdmin() {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
@@ -37,7 +43,7 @@ export async function createWantedItem(
   }
 
   await prisma.wantedItem.create({ data: parsed.data });
-  revalidatePath("/admin/wanted");
+  revalidateWanted();
   redirect("/admin/wanted");
 }
 
@@ -54,12 +60,12 @@ export async function updateWantedItem(
   }
 
   await prisma.wantedItem.update({ where: { id }, data: parsed.data });
-  revalidatePath("/admin/wanted");
+  revalidateWanted();
   redirect("/admin/wanted");
 }
 
 export async function deleteWantedItem(id: number) {
   await requireAdmin();
   await prisma.wantedItem.delete({ where: { id } });
-  revalidatePath("/admin/wanted");
+  revalidateWanted();
 }
