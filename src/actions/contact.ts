@@ -23,6 +23,16 @@ export async function setInquiryRead(id: number, read: boolean) {
   revalidatePath("/admin", "layout");
 }
 
+/** Send the daily summary email now, from the admin Today page. */
+export async function sendSummaryNow(): Promise<{ ok: boolean; message: string }> {
+  await requireAdmin();
+  const { sendDailySummary } = await import("@/lib/daily-summary");
+  const r = await sendDailySummary();
+  return r.sent
+    ? { ok: true, message: `Sent to ${(r.to ?? []).join(", ")}` }
+    : { ok: false, message: `Not sent: ${r.reason}` };
+}
+
 export async function markAllInquiriesRead() {
   await requireAdmin();
   await prisma.contactInquiry.updateMany({ where: { read: false }, data: { read: true } });
