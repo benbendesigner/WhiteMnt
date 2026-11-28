@@ -1,29 +1,19 @@
 "use client";
 
-import { useState } from "react";
 import MachineCard from "./MachineCard";
 import type { MachineCardData } from "@/types";
 
 export default function LoadMoreGrid({
   machines,
-  initialCount,
+  visibleCount,
+  onShowMore,
 }: {
   machines: MachineCardData[];
-  initialCount: number;
+  visibleCount: number;
+  onShowMore: () => void;
 }) {
-  const [showAll, setShowAll] = useState(false);
-
-  if (machines.length === 0) {
-    return (
-      <div className="py-16 text-center text-muted-foreground">
-        <p className="text-lg font-medium">No machines found</p>
-        <p className="mt-1 text-sm">Try adjusting your search or filters.</p>
-      </div>
-    );
-  }
-
-  const visible = showAll ? machines : machines.slice(0, initialCount);
-  const remaining = machines.length - initialCount;
+  const visible = machines.slice(0, visibleCount);
+  const remaining = machines.length - visible.length;
 
   return (
     <div className="space-y-8">
@@ -33,11 +23,12 @@ export default function LoadMoreGrid({
         ))}
       </div>
 
-      {!showAll && remaining > 0 && (
+      {remaining > 0 && (
         <div className="flex justify-center">
           <button
-            onClick={() => setShowAll(true)}
-            className="rounded-lg border border-border bg-background px-6 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            type="button"
+            onClick={onShowMore}
+            className="rounded-control border border-border bg-card px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
           >
             See {remaining} more {remaining === 1 ? "item" : "items"}
           </button>
