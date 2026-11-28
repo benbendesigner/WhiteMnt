@@ -52,7 +52,7 @@ export const team = [
     title: "Owner & Technical Advisor, White Mountain Representatives",
     photo: "/alan-sorensen.jpg",
     photoAlt: "Alan Sorensen, owner of White Mountain Representatives",
-    photoPosition: "object-[50%_35%]",
+    photoPosition: "object-[50%_25%]",
     bio: [
       "As a hands-on owner and technician, Alan Sorensen provides the attentive, old-fashioned service that is increasingly hard to find in today's market. Before founding White Mountain Representatives, he served as Sales Manager and Technical Advisor at Carpenter Mfg., partnering with customers worldwide to solve complex wire processing challenges and develop practical equipment solutions.",
       "Today, Alan brings that same responsive, knowledgeable, and dedicated service to wire assembly operations throughout New England and beyond. Supported by an expanded portfolio of machinery, parts, and brokering services, his top priority is to understand each client's specific production needs, act as a trusted technical partner, and help their business succeed.",
