@@ -125,3 +125,33 @@ export async function getZeroResultSearches(days = 30, limit = 12) {
     return [];
   }
 }
+
+export type SiteTotals = { views: number; visitors: number; clicks: number; quotes: number; calls: number; copies: number };
+
+/**
+ * Site-wide totals for the admin Today page, for the last `days` days.
+ * Views are unique visitor-listing-days; visitors are distinct daily visitors.
+ */
+export async function getSiteTotals(days: number): Promise<SiteTotals> {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const out: SiteTotals = { views: 0, visitors: 0, clicks: 0, quotes: 0, calls: 0, copies: 0 };
+  try {
+    const rows = await prisma.$queryRaw<{ type: string; n: number }[]>`
+      SELECT "type", COUNT(*)::int AS n FROM "ListingEvent"
+      WHERE "createdAt" > ${since} AND "type" <> 'search_zero'
+      GROUP BY "type"`;
+    const [{ v }] = await prisma.$queryRaw<{ v: number }[]>`
+      SELECT COUNT(DISTINCT "visitorId")::int AS v FROM "ListingEvent" WHERE "createdAt" > ${since}`;
+    out.visitors = v;
+    for (const r of rows) {
+      if (r.type === "view") out.views += r.n;
+      else if (r.type === "card_click") out.clicks += r.n;
+      else if (r.type === "quote_open") out.quotes += r.n;
+      else if (r.type === "call_click") out.calls += r.n;
+      else out.copies += r.n;
+    }
+  } catch {
+    // Table not there yet: zeros.
+  }
+  return out;
+}
