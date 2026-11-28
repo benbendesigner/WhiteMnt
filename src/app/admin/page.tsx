@@ -1,15 +1,22 @@
 import { prisma } from "@/lib/prisma";
-import { getListingStats, getZeroResultSearches } from "@/lib/tracking";
+import { getListingStats, getSiteTotals, getZeroResultSearches } from "@/lib/tracking";
 import { missingInfo, MISSING_LABEL } from "@/lib/listing-health";
 import TodayView, { type TodayData } from "@/components/admin/TodayView";
 
 export const metadata = { title: "Today" };
 
+/** A date this many days back from now. */
+function daysAgo(days: number) {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+}
+
 /** Views needed before "no inquiries" or a conversion rate means anything. */
 const MIN_VIEWS = 10;
 
 export default async function AdminToday() {
-  const [machines, inquiryGroups, unread, latest, stats, zeroSearches] = await Promise.all([
+  const since7 = daysAgo(7);
+  const since30 = daysAgo(30);
+  const [machines, inquiryGroups, unread, latest, stats, zeroSearches, totals7, totals30, inquiries7, inquiries30] = await Promise.all([
     prisma.machine.findMany({
       where: { status: { in: ["ACTIVE", "PENDING", "DRAFT"] } },
       select: {
@@ -30,6 +37,10 @@ export default async function AdminToday() {
     prisma.contactInquiry.findMany({ orderBy: { createdAt: "desc" }, take: 3 }),
     getListingStats(),
     getZeroResultSearches(30, 10),
+    getSiteTotals(7),
+    getSiteTotals(30),
+    prisma.contactInquiry.count({ where: { createdAt: { gt: since7 } } }),
+    prisma.contactInquiry.count({ where: { createdAt: { gt: since30 } } }),
   ]);
 
   const inquiries: Record<number, number> = {};
@@ -49,6 +60,10 @@ export default async function AdminToday() {
   const drafts = withHealth.filter((m) => m.status === "DRAFT");
 
   const data: TodayData = {
+    totals: {
+      week: { ...totals7, inquiries: inquiries7 },
+      month: { ...totals30, inquiries: inquiries30 },
+    },
     unread,
     latest: latest.map((i) => ({
       id: i.id,
