@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRightIcon } from "lucide-react";
-import { cloudinaryUrl } from "@/lib/cloudinary";
+import { aspectHeight, cloudinaryUrl, PHOTO_ASPECT_CSS } from "@/lib/cloudinary";
 import { Badge } from "@/components/ui/Badge";
 import StatusBadge from "./StatusBadge";
 import type { MachineCardData } from "@/types";
@@ -31,7 +31,7 @@ function PriceLine({ price, callForPrice }: { price: MachineCardData["price"]; c
 export default function MachineCard({ machine }: { machine: MachineCardData }) {
   const thumb = machine.images[0];
   const imgUrl = thumb
-    ? cloudinaryUrl(thumb.cloudinaryId, { width: 640, height: 480, crop: "fill" })
+    ? cloudinaryUrl(thumb.cloudinaryId, { width: 640, height: aspectHeight(640), crop: "fill" })
     : null;
 
   const meta = [machine.manufacturer, machine.category].filter(Boolean).join(" — ");
@@ -53,7 +53,7 @@ machine.status === "ACTIVE" && isRecentlyListed(machine.dateListed);
       className="group block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow group-hover:shadow-[0_8px_24px_rgba(14,17,22,0.08)]">
-        <div className="relative aspect-4/3 bg-muted">
+        <div className="relative bg-muted" style={{ aspectRatio: PHOTO_ASPECT_CSS }}>
           {imgUrl ? (
             <Image
               src={imgUrl}

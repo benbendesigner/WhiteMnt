@@ -3,7 +3,7 @@
 import { useActionState, useState, useId, useEffect, useRef, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
 import { createMachine, updateMachine, type MachineFormState } from "@/actions/machines";
-import ImageUploader, { type UploadedImage } from "./ImageUploader";
+import ImageUploader, { type MoveTarget, type UploadedImage } from "./ImageUploader";
 import SpecsEditor from "./SpecsEditor";
 import ManufacturerPicker from "./ManufacturerPicker";
 import { normalizeManufacturer } from "@/lib/manufacturers";
@@ -14,10 +14,13 @@ import { Button } from "@/components/ui/Button";
 import type { MachineImage, SerializedMachine } from "@/types";
 import type { FormSuggestions } from "@/actions/suggestions";
 import { SPEC_PRESETS } from "@/lib/constants";
+import { isPhoneNote } from "@/lib/listing-publish";
 
 interface Props {
   machine?: SerializedMachine;
   suggestions: FormSuggestions;
+  /** Listings a photo can be moved to (edit page only). */
+  moveTargets?: MoveTarget[];
 }
 
 const initial: MachineFormState = { success: false };
@@ -36,7 +39,7 @@ const FIELD_ORDER: [string, string][] = [
   ["contactEmail", "Contact email"],
 ];
 
-export default function MachineForm({ machine, suggestions }: Props) {
+export default function MachineForm({ machine, suggestions, moveTargets }: Props) {
   const action = machine ? updateMachine.bind(null, machine.id) : createMachine;
   const [state, formAction, pending] = useActionState(action, initial);
   const [, startTransition] = useTransition();
@@ -89,6 +92,7 @@ export default function MachineForm({ machine, suggestions }: Props) {
     return [...imgs]
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
       .map((img) => ({
+        ...img,
         cloudinaryId: img.cloudinaryId,
         altText: img.altText ?? "",
         sortOrder: img.sortOrder ?? 0,
@@ -247,6 +251,12 @@ export default function MachineForm({ machine, suggestions }: Props) {
           placeholder="Describe the machine's condition, what's included, any recent service, etc."
           error={state.errors?.description?.[0]}
         />
+        {isPhoneNote(description) && (
+          <p className="-mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-950">
+            This is your note from the phone, not a description yet. Buyers will never see it: the listing
+            can&apos;t go Active or Pending until you replace it with the description you want them to read.
+          </p>
+        )}
       </section>
 
       {/* ── Photos ─────────────────────────────────────────── */}
@@ -254,7 +264,7 @@ export default function MachineForm({ machine, suggestions }: Props) {
         <h2 className="border-b border-border pb-2 text-base font-semibold text-foreground">
           Photos
         </h2>
-        <ImageUploader value={images} onChange={setImages} />
+        <ImageUploader value={images} onChange={setImages} machineId={machine?.id} moveTargets={moveTargets} />
       </section>
 
       {/* ── Specifications ─────────────────────────────────── */}

@@ -36,6 +36,7 @@ export function serializeMachine(m: Machine): SerializedMachine {
     contactNote: m.contactNote,
     metaDescription: m.metaDescription,
     views: m.views,
+    captureId: m.captureId,
   };
 }
 
@@ -43,6 +44,10 @@ export type MachineImage = {
   cloudinaryId: string;
   altText?: string | null;
   sortOrder?: number;
+  /** "nameplate" marks the data-plate photo; it is never used as the cover. */
+  role?: "nameplate" | null;
+  /** Id the phone capture app gave the photo, so a repeat send is skipped. */
+  photoId?: string | null;
 };
 
 export type MachineCardData = Omit<

@@ -10,9 +10,17 @@ export default async function EditMachinePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [machine, suggestions] = await Promise.all([
-    prisma.machine.findUnique({ where: { id: parseInt(id) } }),
+  const machineId = parseInt(id);
+  const [machine, suggestions, others] = await Promise.all([
+    prisma.machine.findUnique({ where: { id: machineId } }),
     getFormSuggestions(),
+    // Where a misplaced photo can go: drafts, newest first (phone captures land here).
+    prisma.machine.findMany({
+      where: { id: { not: machineId }, status: "DRAFT" },
+      orderBy: { dateListed: "desc" },
+      select: { id: true, title: true },
+      take: 30,
+    }),
   ]);
   if (!machine) notFound();
 
@@ -21,7 +29,7 @@ export default async function EditMachinePage({
       <h1 className="mb-6 text-xl font-bold tracking-tight text-foreground">
         Edit: {machine.title}
       </h1>
-      <MachineForm machine={serializeMachine(machine)} suggestions={suggestions} />
+      <MachineForm machine={serializeMachine(machine)} suggestions={suggestions} moveTargets={others} />
     </div>
   );
 }

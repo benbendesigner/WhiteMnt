@@ -1,0 +1,35 @@
+import type { MachineImage } from "@/types";
+
+/** Ids the phone makes with crypto.randomUUID(). */
+export const CAPTURE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Placeholder title for a machine shot on the phone, e.g. "Phone capture Dec 24, 2:14 PM". */
+export function captureTitle(when: Date, timeZone = "America/New_York"): string {
+  const s = when.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  });
+  return `Phone capture ${s}`;
+}
+
+/**
+ * Put a capture's photos in shot order, but never lead with the nameplate:
+ * the first photo is the cover on the site, and a data plate makes a poor one.
+ * Photos without a capture index keep their place after the captured ones.
+ */
+export function orderCaptureImages<T extends MachineImage & { shot?: number }>(images: T[]): T[] {
+  const sorted = [...images].sort(
+    (a, b) => (a.shot ?? a.sortOrder ?? 0) - (b.shot ?? b.sortOrder ?? 0)
+  );
+  if (sorted.length > 1 && sorted[0].role === "nameplate") {
+    const firstOther = sorted.findIndex((i) => i.role !== "nameplate");
+    if (firstOther > 0) {
+      const [cover] = sorted.splice(firstOther, 1);
+      sorted.unshift(cover);
+    }
+  }
+  return sorted.map((img, i) => ({ ...img, sortOrder: i }));
+}

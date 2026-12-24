@@ -11,6 +11,16 @@ export const PUBLISH_FIELD_LABEL: Record<PublishField, string> = {
   description: "description",
 };
 
+/**
+ * The phone capture app puts Dad's quick note at the start of an empty
+ * description. It's a note to himself, not text for buyers, so a
+ * description that still starts with it doesn't count until he rewrites it.
+ */
+export const PHONE_NOTE_PREFIX = "Note from the phone:";
+
+export const isPhoneNote = (description?: string | null) =>
+  !!description?.trim().startsWith(PHONE_NOTE_PREFIX);
+
 export function missingForPublish(m: {
   manufacturer?: string | null;
   category?: string | null;
@@ -19,7 +29,7 @@ export function missingForPublish(m: {
   const out: PublishField[] = [];
   if (!m.manufacturer?.trim()) out.push("manufacturer");
   if (!m.category?.trim()) out.push("category");
-  if (!m.description?.trim()) out.push("description");
+  if (!m.description?.trim() || isPhoneNote(m.description)) out.push("description");
   return out;
 }
 

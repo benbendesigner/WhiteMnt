@@ -2,20 +2,35 @@
 
 import { useState, useRef } from "react";
 import { UploadCloudIcon, XIcon } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/Badge";
+import { movePhoto } from "@/actions/machines";
 
 export interface UploadedImage {
   cloudinaryId: string;
   altText: string;
   sortOrder: number;
+  role?: "nameplate" | null;
+  photoId?: string | null;
+  shot?: number;
+}
+
+export interface MoveTarget {
+  id: number;
+  title: string;
 }
 
 interface Props {
   value: UploadedImage[];
   onChange: (images: UploadedImage[]) => void;
+  /** The listing being edited; moving photos needs it. */
+  machineId?: number;
+  /** Other listings a photo can be moved to, nearest drafts first. */
+  moveTargets?: MoveTarget[];
 }
 
-export default function ImageUploader({ value, onChange }: Props) {
+export default function ImageUploader({ value, onChange, machineId, moveTargets = [] }: Props) {
+  const [moving, setMoving] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -63,6 +78,28 @@ export default function ImageUploader({ value, onChange }: Props) {
     onChange(next);
   }
 
+  function toggleNameplate(idx: number) {
+    const on = value[idx].role !== "nameplate";
+    onChange(value.map((img, i) => ({ ...img, role: i === idx ? (on ? "nameplate" : null) : on ? null : img.role })));
+  }
+
+  async function moveTo(idx: number, targetId: number) {
+    if (!machineId) return;
+    const img = value[idx];
+    setMoving(img.photoId ?? img.cloudinaryId);
+    setError(null);
+    const res = await movePhoto(machineId, targetId, img.photoId ?? null, img.cloudinaryId);
+    setMoving(null);
+    if (!res.ok) {
+      setError(res.message ?? "Couldn't move that photo.");
+      return;
+    }
+    // Already saved on both listings; drop it here too.
+    onChange(value.filter((_, i) => i !== idx).map((im, i) => ({ ...im, sortOrder: i })));
+    const target = moveTargets.find((t) => t.id === targetId);
+    toast.success(`Photo moved to "${target?.title ?? "the other listing"}".`);
+  }
+
   function updateAlt(idx: number, altText: string) {
     const next = [...value];
     next[idx] = { ...next[idx], altText };
@@ -101,7 +138,7 @@ export default function ImageUploader({ value, onChange }: Props) {
       {value.length > 0 && (
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
           {value.map((img, i) => (
-            <div key={img.cloudinaryId} className="group relative space-y-1">
+            <div key={img.photoId ?? `${img.cloudinaryId}-${i}`} className="group relative space-y-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={`https://res.cloudinary.com/${cloudName}/image/upload/w_200,h_150,c_fill,f_auto/${img.cloudinaryId}`}
@@ -122,11 +159,43 @@ export default function ImageUploader({ value, onChange }: Props) {
                 onChange={(e) => updateAlt(i, e.target.value)}
                 className="w-full rounded border border-input bg-transparent px-1.5 py-1 text-xs outline-none focus:ring-1 focus:ring-ring"
               />
-              {i === 0 && (
+              {i === 0 && img.role !== "nameplate" && (
                 <Badge className="absolute top-1 left-1" variant="default">
                   Primary
                 </Badge>
               )}
+              {img.role === "nameplate" && (
+                <Badge className="absolute top-1 left-1" variant="secondary">
+                  Nameplate
+                </Badge>
+              )}
+              <div className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => toggleNameplate(i)}
+                  className="text-left text-[11px] font-semibold text-primary hover:text-foreground"
+                >
+                  {img.role === "nameplate" ? "Not the nameplate" : "Make this the nameplate"}
+                </button>
+                {machineId && moveTargets.length > 0 && (
+                  <select
+                    aria-label="Move to another listing"
+                    value=""
+                    disabled={moving === (img.photoId ?? img.cloudinaryId)}
+                    onChange={(e) => e.target.value && moveTo(i, Number(e.target.value))}
+                    className="w-full rounded border border-input bg-transparent px-1 py-1 text-[11px]"
+                  >
+                    <option value="">
+                      {moving === (img.photoId ?? img.cloudinaryId) ? "Moving…" : "Move to another listing…"}
+                    </option>
+                    {moveTargets.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
             </div>
           ))}
         </div>
