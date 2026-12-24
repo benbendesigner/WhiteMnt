@@ -12,6 +12,8 @@ interface Props {
   value: string;
   onChange: (value: string) => void;
   options: string[];
+  /** Required unless the listing is being saved as a draft. */
+  required?: boolean;
   error?: string;
 }
 
@@ -20,17 +22,17 @@ interface Props {
  * New names show "did you mean" hints so the same company isn't
  * entered under a second spelling.
  */
-export default function ManufacturerPicker({ value, onChange, options, error }: Props) {
+export default function ManufacturerPicker({ value, onChange, options, required = true, error }: Props) {
   const [adding, setAdding] = useState(() => !!value && !options.includes(value));
   const similar = adding && value ? similarManufacturers(value, options) : [];
 
   if (!adding) {
     return (
       <NativeSelect
-        label="Manufacturer *"
+        label={required ? "Manufacturer *" : "Manufacturer"}
         id="manufacturer"
         name="manufacturer"
-        required
+        required={required}
         value={value}
         onChange={(e) => {
           if (e.target.value === ADD_NEW) {
@@ -56,10 +58,10 @@ export default function ManufacturerPicker({ value, onChange, options, error }: 
   return (
     <div className="flex flex-col gap-2">
       <Input
-        label="New manufacturer *"
+        label={required ? "New manufacturer *" : "New manufacturer"}
         id="manufacturer"
         name="manufacturer"
-        required
+        required={required}
         autoFocus
         value={value}
         onChange={(e) => onChange((e.target as HTMLInputElement).value)}

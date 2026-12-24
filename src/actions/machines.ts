@@ -9,6 +9,7 @@ import { auth } from "@/lib/auth";
 import { normalizeManufacturer } from "@/lib/manufacturers";
 import { Prisma } from "@/generated/prisma/client";
 import type { ListingStatus } from "@/generated/prisma/client";
+import { listFields, missingForPublish } from "@/lib/listing-publish";
 
 /** Maps aliases (AMP, TE, Tyco/TE...) to one name and reuses an existing spelling. */
 async function canonicalManufacturer(raw: string): Promise<string> {
@@ -26,17 +27,19 @@ function requireAdmin() {
 }
 
 const machineSchema = z.object({
-  title: z.string().min(1, "Title is required"),
-  manufacturer: z.string().min(1, "Manufacturer is required"),
-  category: z.string().min(1, "Category is required"),
+  title: z.string().trim().min(1, "Title is required"),
+  // Manufacturer, category and description may be blank on a draft; the
+  // refine below requires them for anything shown on the public site.
+  manufacturer: z.string().trim().optional().default(""),
+  category: z.string().trim().optional().default(""),
   model: z.string().optional(),
   serialNumber: z.string().optional(),
   condition: z.enum(["NEW", "USED", "REFURBISHED", "PARTS_ONLY"]),
   quantity: z.coerce.number().int().min(1).default(1),
-  description: z.string().min(1, "Description is required"),
+  description: z.string().optional().default(""),
   price: z.preprocess(
     (v) => (v === "" || v === null ? null : Number(v)),
-    z.number().positive().nullable()
+    z.number().positive("Price must be more than $0. Leave it blank if there's no price yet.").nullable()
   ),
   comparablePrice: z.preprocess(
     (v) => (v === "" || v === null ? null : Number(v)),
@@ -61,6 +64,16 @@ const machineSchema = z.object({
   contactEmail: z.string().email().optional().or(z.literal("")),
   contactPhone: z.string().optional(),
   contactNote: z.string().optional(),
+}).superRefine((d, ctx) => {
+  if (d.status === "DRAFT") return;
+  const label = { manufacturer: "Manufacturer", category: "Category", description: "Description" } as const;
+  for (const field of missingForPublish(d)) {
+    ctx.addIssue({
+      code: "custom",
+      path: [field],
+      message: `${label[field]} is required unless the listing is saved as a Draft`,
+    });
+  }
 });
 
 export type MachineFormState = {
@@ -83,7 +96,7 @@ export async function createMachine(
     }
 
     const { images, specs, ...data } = parsed.data;
-    data.manufacturer = await canonicalManufacturer(data.manufacturer);
+    if (data.manufacturer) data.manufacturer = await canonicalManufacturer(data.manufacturer);
 
     const slug = await uniqueSlug(data.title, async (s) => {
       const exists = await prisma.machine.findUnique({ where: { slug: s } });
@@ -121,7 +134,7 @@ export async function updateMachine(
     }
 
     const { images, specs, ...data } = parsed.data;
-    data.manufacturer = await canonicalManufacturer(data.manufacturer);
+    if (data.manufacturer) data.manufacturer = await canonicalManufacturer(data.manufacturer);
 
     const existing = await prisma.machine.findUnique({ where: { id } });
     if (!existing) return { success: false, message: "Machine not found" };
@@ -143,8 +156,22 @@ export async function updateMachine(
   }
 }
 
-export async function updateMachineStatus(id: number, status: ListingStatus) {
+export async function updateMachineStatus(
+  id: number,
+  status: ListingStatus
+): Promise<{ ok: boolean; message?: string }> {
   await requireAdmin();
+
+  if (status === "ACTIVE" || status === "PENDING") {
+    const current = await prisma.machine.findUnique({
+      where: { id },
+      select: { manufacturer: true, category: true, description: true },
+    });
+    const missing = current ? missingForPublish(current) : [];
+    if (missing.length) {
+      return { ok: false, message: `Add the ${listFields(missing)} before making this listing public.` };
+    }
+  }
 
   const machine = await prisma.machine.update({
     where: { id },
@@ -154,6 +181,7 @@ export async function updateMachineStatus(id: number, status: ListingStatus) {
   revalidatePath("/inventory");
   revalidatePath(`/inventory/${machine.slug}`);
   revalidatePath("/");
+  return { ok: true };
 }
 
 /**
@@ -165,19 +193,31 @@ export async function bulkUpdateMachines(
   change: { status?: "ACTIVE" | "DRAFT" | "PENDING"; featured?: boolean; category?: string }
 ) {
   await requireAdmin();
-  if (!ids.length) return;
+  if (!ids.length) return { skipped: 0 };
 
   const data: { status?: ListingStatus; featured?: boolean; category?: string } = {};
   if (change.status) data.status = change.status;
   if (typeof change.featured === "boolean") data.featured = change.featured;
   if (change.category?.trim()) data.category = change.category.trim();
-  if (!Object.keys(data).length) return;
+  if (!Object.keys(data).length) return { skipped: 0 };
 
-  await prisma.machine.updateMany({ where: { id: { in: ids } }, data });
+  // Listings missing what the public site needs stay as they are when
+  // asked to go Active or Pending.
+  let targets = ids;
+  if (data.status === "ACTIVE" || data.status === "PENDING") {
+    const rows = await prisma.machine.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, manufacturer: true, category: true, description: true },
+    });
+    targets = rows.filter((r) => missingForPublish(r).length === 0).map((r) => r.id);
+  }
+
+  if (targets.length) await prisma.machine.updateMany({ where: { id: { in: targets } }, data });
 
   revalidatePath("/inventory", "layout");
   revalidatePath("/");
   revalidatePath("/admin", "layout");
+  return { skipped: ids.length - targets.length };
 }
 
 /** Toggle whether a listing is pinned to the homepage. */
