@@ -25,7 +25,7 @@ const wantedSchema = z.object({
     .min(1, "Manufacturer is required")
     .transform((v) => normalizeManufacturer(v)),
   category: z.string().min(1, "Category is required"),
-  description: z.string().min(1, "Description is required"),
+  description: z.string().optional().default(""),
   status: z.enum(["ACTIVE", "CLOSED"]),
 });
 

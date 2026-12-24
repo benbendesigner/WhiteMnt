@@ -32,9 +32,11 @@ export async function getFormSuggestions(): Promise<FormSuggestions> {
   // Group by the cleaned-up manufacturer name so aliases (AMP, TE...) share lists.
   for (const m of all) {
     const mfg = normalizeManufacturer(m.manufacturer);
-    catSet.add(m.category);
-    if (!catsByMfg[mfg]) catsByMfg[mfg] = new Set();
-    catsByMfg[mfg].add(m.category);
+    if (m.category) {
+      catSet.add(m.category);
+      if (!catsByMfg[mfg]) catsByMfg[mfg] = new Set();
+      catsByMfg[mfg].add(m.category);
+    }
 
     if (m.model) {
       modelSet.add(m.model);
@@ -46,7 +48,7 @@ export async function getFormSuggestions(): Promise<FormSuggestions> {
   const sort = (s: Set<string>) => [...s].sort((a, b) => a.localeCompare(b));
 
   return {
-    manufacturers: dedupeManufacturers(mfgs.map((m) => m.manufacturer)),
+    manufacturers: dedupeManufacturers(mfgs.map((m) => m.manufacturer).filter(Boolean)),
     categories: sort(catSet),
     models: sort(modelSet),
     categoriesByManufacturer: Object.fromEntries(

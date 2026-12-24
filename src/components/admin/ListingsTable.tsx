@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
 import {
   ChevronDownIcon,
   EllipsisIcon,
@@ -90,8 +91,8 @@ export default function ListingsTable({ machines, inquiryMap, stats, initialTab 
     return c;
   }, [machines]);
 
-  const categories = useMemo(() => [...new Set(machines.map((m) => m.category))].sort(), [machines]);
-  const makers = useMemo(() => [...new Set(machines.map((m) => m.manufacturer))].sort(), [machines]);
+  const categories = useMemo(() => [...new Set(machines.map((m) => m.category).filter(Boolean))].sort(), [machines]);
+  const makers = useMemo(() => [...new Set(machines.map((m) => m.manufacturer).filter(Boolean))].sort(), [machines]);
 
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -149,8 +150,13 @@ export default function ListingsTable({ machines, inquiryMap, stats, initialTab 
   const bulk = (change: Parameters<typeof bulkUpdateMachines>[1]) => {
     const ids = [...selected];
     startTransition(async () => {
-      await bulkUpdateMachines(ids, change);
+      const res = await bulkUpdateMachines(ids, change);
       setSelected(new Set());
+      if (res?.skipped) {
+        toast.error(
+          `${res.skipped} ${res.skipped === 1 ? "draft wasn't" : "drafts weren't"} changed: each needs a manufacturer, category and description before it can go public.`
+        );
+      }
     });
   };
 
@@ -413,7 +419,11 @@ export default function ListingsTable({ machines, inquiryMap, stats, initialTab 
                         onChange={(e) => {
                           const s = e.target.value as ListingStatus;
                           if (s === "SOLD") setSaleTarget(m);
-                          else startTransition(() => updateMachineStatus(m.id, s));
+                          else
+                            startTransition(async () => {
+                              const res = await updateMachineStatus(m.id, s);
+                              if (!res.ok && res.message) toast.error(res.message);
+                            });
                         }}
                         className="h-8 cursor-pointer appearance-none rounded-full border border-border bg-background pr-7 pl-7 text-xs font-semibold text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
                       >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useId, useEffect, useRef } from "react";
+import { useActionState, useState, useId, useEffect, useRef, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
 import { createMachine, updateMachine, type MachineFormState } from "@/actions/machines";
 import ImageUploader, { type UploadedImage } from "./ImageUploader";
@@ -22,9 +22,33 @@ interface Props {
 
 const initial: MachineFormState = { success: false };
 
+// Field ids in the order they appear, with the names used in error messages.
+const FIELD_ORDER: [string, string][] = [
+  ["title", "Title"],
+  ["manufacturer", "Manufacturer"],
+  ["category", "Category"],
+  ["condition", "Condition"],
+  ["quantity", "Quantity"],
+  ["description", "Description"],
+  ["price", "Price"],
+  ["comparablePrice", "Comparable price"],
+  ["status", "Listing status"],
+  ["contactEmail", "Contact email"],
+];
+
 export default function MachineForm({ machine, suggestions }: Props) {
   const action = machine ? updateMachine.bind(null, machine.id) : createMachine;
   const [state, formAction, pending] = useActionState(action, initial);
+  const [, startTransition] = useTransition();
+
+  // Submit through a transition instead of <form action>: React resets a
+  // form after an action passed to `action`, which wiped price, serial
+  // number and the checkboxes whenever the server rejected a save.
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(() => formAction(fd));
+  }
 
   const isFirstRender = useRef(true);
   useEffect(() => {
@@ -34,7 +58,15 @@ export default function MachineForm({ machine, suggestions }: Props) {
     } else if (state.message) {
       toast.error(state.message);
     } else if (state.errors) {
-      toast.error("Please fix the errors below.");
+      const bad = FIELD_ORDER.filter(([key]) => state.errors?.[key]?.length);
+      toast.error(
+        bad.length ? `Please fix: ${bad.map(([, label]) => label).join(", ")}.` : "Please fix the errors below."
+      );
+      const first = bad[0] && document.getElementById(bad[0][0]);
+      if (first) {
+        first.scrollIntoView({ behavior: "smooth", block: "center" });
+        first.focus({ preventScroll: true });
+      }
     }
   }, [state]);
 
@@ -48,6 +80,8 @@ export default function MachineForm({ machine, suggestions }: Props) {
   const [condition, setCondition] = useState<string>(machine?.condition ?? "USED");
   const [status, setStatus] = useState<string>(machine?.status ?? "DRAFT");
   const [description, setDescription] = useState(machine?.description ?? "");
+  // Drafts can be saved with just a title; anything public needs the rest.
+  const publishing = status !== "DRAFT";
 
   const [images, setImages] = useState<UploadedImage[]>(() => {
     if (!machine?.images) return [];
@@ -109,7 +143,7 @@ export default function MachineForm({ machine, suggestions }: Props) {
   const modelListId = useId();
 
   return (
-    <form action={formAction} className="space-y-8">
+    <form onSubmit={handleSubmit} className="space-y-8">
 
       <input type="hidden" name="specs" value={specsJson} />
       <input type="hidden" name="images" value={JSON.stringify(images)} />
@@ -142,13 +176,14 @@ export default function MachineForm({ machine, suggestions }: Props) {
             value={manufacturer}
             onChange={handleManufacturerChange}
             options={suggestions.manufacturers}
+            required={publishing}
             error={state.errors?.manufacturer?.[0]}
           />
           <Input
-            label="Category *"
+            label={publishing ? "Category *" : "Category"}
             id="category"
             name="category"
-            required
+            required={publishing}
             value={category}
             onChange={(e) => handleCategoryChange((e.target as HTMLInputElement).value)}
             placeholder="e.g. Wire Strippers"
@@ -202,10 +237,10 @@ export default function MachineForm({ machine, suggestions }: Props) {
       <section className="space-y-4">
         <h2 className="border-b border-border pb-2 text-base font-semibold text-foreground">Description</h2>
         <Textarea
-          label="Description *"
+          label={publishing ? "Description *" : "Description"}
           id="description"
           name="description"
-          required
+          required={publishing}
           rows={7}
           value={description}
           onChange={(e) => setDescription((e.target as HTMLTextAreaElement).value)}
@@ -289,6 +324,11 @@ export default function MachineForm({ machine, suggestions }: Props) {
           <option value="PENDING">Pending sale — visible but marked</option>
           <option value="SOLD">Sold — hidden from listings</option>
         </NativeSelect>
+        <p className="-mt-2 text-xs text-muted-foreground">
+          {publishing
+            ? "Active and Pending listings need a title, manufacturer, category and description."
+            : "A draft can be saved with just a title. Fill in the rest before making it Active."}
+        </p>
         <div className="flex items-start gap-3">
           <input
             type="checkbox"
