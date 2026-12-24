@@ -36,9 +36,13 @@ model Machine {
   contactNote     String?
   metaDescription String?
   views           Int      @default(0)
+  /// Set by the phone capture app: one id per machine shot, so a photo
+  /// sent twice lands on the same draft instead of making a new one.
+  captureId       String?
 
   @@index([status, dateListed])
   @@index([featured, status])
+  @@index([captureId])
 }
 
 model AdminUser {

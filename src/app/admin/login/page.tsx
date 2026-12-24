@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useSearchParams } from "next/navigation";
 import { loginAction } from "@/actions/auth";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -11,6 +12,14 @@ const initial: { error?: string } = {};
 
 export default function LoginPage() {
   const [state, action, pending] = useActionState(loginAction, initial);
+  // Back to where they were going, e.g. the phone capture app.
+  const callback = useSearchParams().get("callbackUrl") ?? "";
+  let next = "";
+  try {
+    next = callback ? new URL(callback, "https://x.invalid").pathname : "";
+  } catch {
+    next = "";
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4">
@@ -26,6 +35,7 @@ export default function LoginPage() {
             </p>
           )}
           <form action={action} className="space-y-4">
+            <input type="hidden" name="next" value={next} />
             <Input
               label="Email"
               id="email"

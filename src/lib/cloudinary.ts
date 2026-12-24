@@ -1,3 +1,13 @@
+/**
+ * Shape of every listing photo on the site (cards, gallery, thumbnails),
+ * width over height. The phone capture app frames shots with this too, so
+ * change it here and both move together.
+ */
+export const PHOTO_ASPECT = { w: 4, h: 3 } as const;
+export const PHOTO_ASPECT_CSS = `${PHOTO_ASPECT.w} / ${PHOTO_ASPECT.h}`;
+/** Height that keeps PHOTO_ASPECT for a given width. */
+export const aspectHeight = (width: number) => Math.round((width * PHOTO_ASPECT.h) / PHOTO_ASPECT.w);
+
 export function cloudinaryUrl(
   publicId: string,
   opts: { width?: number; height?: number; crop?: string } = {}

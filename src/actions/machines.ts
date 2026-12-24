@@ -9,7 +9,9 @@ import { auth } from "@/lib/auth";
 import { normalizeManufacturer } from "@/lib/manufacturers";
 import { Prisma } from "@/generated/prisma/client";
 import type { ListingStatus } from "@/generated/prisma/client";
-import { listFields, missingForPublish } from "@/lib/listing-publish";
+import { isPhoneNote, listFields, missingForPublish } from "@/lib/listing-publish";
+import { orderCaptureImages } from "@/lib/capture";
+import type { MachineImage } from "@/types";
 
 /** Maps aliases (AMP, TE, Tyco/TE...) to one name and reuses an existing spelling. */
 async function canonicalManufacturer(raw: string): Promise<string> {
@@ -71,7 +73,10 @@ const machineSchema = z.object({
     ctx.addIssue({
       code: "custom",
       path: [field],
-      message: `${label[field]} is required unless the listing is saved as a Draft`,
+      message:
+        field === "description" && isPhoneNote(d.description)
+          ? "This is still your note from the phone. Write the description buyers will see, then make it Active."
+          : `${label[field]} is required unless the listing is saved as a Draft`,
     });
   }
 });
@@ -218,6 +223,58 @@ export async function bulkUpdateMachines(
   revalidatePath("/");
   revalidatePath("/admin", "layout");
   return { skipped: ids.length - targets.length };
+}
+
+/**
+ * Move one photo from a listing to another, for a photo the phone grouped
+ * with the wrong machine. Saved at once on both listings. A nameplate stays
+ * the nameplate only if the other listing doesn't already have one.
+ */
+export async function movePhoto(
+  fromId: number,
+  toId: number,
+  photoId: string | null,
+  cloudinaryId: string
+): Promise<{ ok: boolean; message?: string }> {
+  await requireAdmin();
+  if (fromId === toId) return { ok: false, message: "That's the same listing." };
+  type Img = MachineImage & { shot?: number };
+
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Machine" WHERE id IN (${fromId}, ${toId}) ORDER BY id FOR UPDATE`;
+    const [from, to] = await Promise.all([
+      tx.machine.findUnique({ where: { id: fromId } }),
+      tx.machine.findUnique({ where: { id: toId } }),
+    ]);
+    if (!from || !to) return { ok: false, message: "That listing no longer exists." };
+    const fromImgs = (from.images as Img[] | null) ?? [];
+    const idx = fromImgs.findIndex((i) => (photoId ? i.photoId === photoId : i.cloudinaryId === cloudinaryId));
+    if (idx < 0) return { ok: false, message: "That photo isn't on this listing any more. Reload the page." };
+    const [img] = fromImgs.splice(idx, 1);
+    const toImgs = (to.images as Img[] | null) ?? [];
+    const lastShot = Math.max(-1, ...toImgs.map((i) => i.shot ?? i.sortOrder ?? 0));
+    const moved: Img = {
+      ...img,
+      shot: lastShot + 1,
+      role: img.role === "nameplate" && !toImgs.some((i) => i.role === "nameplate") ? "nameplate" : null,
+    };
+    await tx.machine.update({
+      where: { id: fromId },
+      data: { images: orderCaptureImages(fromImgs) as unknown as Prisma.InputJsonValue },
+    });
+    await tx.machine.update({
+      where: { id: toId },
+      data: { images: orderCaptureImages([...toImgs, moved]) as unknown as Prisma.InputJsonValue },
+    });
+    return { ok: true, slugs: [from.slug, to.slug] };
+  });
+
+  if (result.ok && "slugs" in result && result.slugs) {
+    for (const slug of result.slugs) revalidatePath(`/inventory/${slug}`);
+    revalidatePath("/inventory");
+    revalidatePath("/admin", "layout");
+  }
+  return { ok: result.ok, message: result.message };
 }
 
 /** Toggle whether a listing is pinned to the homepage. */

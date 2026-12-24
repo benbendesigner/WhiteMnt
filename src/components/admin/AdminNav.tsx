@@ -10,6 +10,7 @@ import {
   PlusIcon,
   ReceiptIcon,
   SearchIcon,
+  SmartphoneIcon,
   SunIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ const links = [
   { href: "/admin/wanted", label: "Wanted", icon: SearchIcon, active: (p: string) => p.startsWith("/admin/wanted") },
   { href: "/admin/sold", label: "Sales", icon: ReceiptIcon, active: (p: string) => p.startsWith("/admin/sold") },
   { href: "/admin/newsletter", label: "Newsletter", icon: MailIcon, active: (p: string) => p.startsWith("/admin/newsletter") },
+  { href: "/admin/capture", label: "Phone capture", icon: SmartphoneIcon, active: (p: string) => p.startsWith("/admin/capture") },
 ];
 
 /**

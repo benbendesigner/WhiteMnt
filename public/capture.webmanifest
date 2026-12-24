@@ -1,0 +1,13 @@
+{
+  "name": "Commission Partners Capture",
+  "short_name": "CP Capture",
+  "start_url": "/admin/capture",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#F4F5F7",
+  "theme_color": "#F4F5F7",
+  "icons": [
+    { "src": "/apple-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
