@@ -5,8 +5,9 @@ import { toast } from "sonner";
 import { createMachine, updateMachine, type MachineFormState } from "@/actions/machines";
 import ImageUploader, { type MoveTarget, type UploadedImage } from "./ImageUploader";
 import SpecsEditor from "./SpecsEditor";
-import ManufacturerPicker from "./ManufacturerPicker";
-import { normalizeManufacturer } from "@/lib/manufacturers";
+import NameField from "./NameField";
+import { manufacturerAlias, normalizeManufacturer } from "@/lib/manufacturers";
+import { FILTER_CATEGORIES } from "@/lib/inventory-filters";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { NativeSelect } from "@/components/ui/Select";
@@ -111,22 +112,22 @@ export default function MachineForm({ machine, suggestions, moveTargets }: Props
     Object.fromEntries(specRows.filter((r) => r.key).map((r) => [r.key, r.value]))
   );
 
-  // Derived filtered lists based on current manufacturer
-  const filteredCategories = manufacturer
-    ? (suggestions.categoriesByManufacturer[manufacturer] ?? suggestions.categories)
-    : suggestions.categories;
+  // Suggestions: this maker's own categories first, then the rest of the
+  // site's, then the inventory filter's names so new ones land in a filter.
+  const makerCategories = (manufacturer && suggestions.categoriesByManufacturer[manufacturer]) || [];
+  const categoryGroups = [
+    { label: "This maker", names: makerCategories },
+    { label: "On the site", names: suggestions.categories },
+    { label: "Inventory filter", names: FILTER_CATEGORIES },
+  ];
 
   const filteredModels = manufacturer
     ? (suggestions.modelsByManufacturer[manufacturer] ?? suggestions.models)
     : suggestions.models;
 
+  // Changing the maker keeps whatever category and model were typed.
   function handleManufacturerChange(value: string) {
     setManufacturer(value);
-    // Clear category/model if they're no longer valid for this manufacturer
-    const validCats = value ? (suggestions.categoriesByManufacturer[value] ?? []) : suggestions.categories;
-    if (value && category && !validCats.includes(category)) setCategory("");
-    const validModels = value ? (suggestions.modelsByManufacturer[value] ?? []) : suggestions.models;
-    if (value && model && !validModels.includes(model)) setModel("");
   }
 
   // Auto-apply spec preset when category changes
@@ -143,7 +144,6 @@ export default function MachineForm({ machine, suggestions, moveTargets }: Props
     if (toAdd.length > 0) setSpecRows((prev) => [...prev, ...toAdd]);
   }
 
-  const catListId = useId();
   const modelListId = useId();
 
   return (
@@ -153,9 +153,6 @@ export default function MachineForm({ machine, suggestions, moveTargets }: Props
       <input type="hidden" name="images" value={JSON.stringify(images)} />
 
       {/* Datalists — category and model filter based on selected manufacturer */}
-      <datalist id={catListId}>
-        {filteredCategories.map((c) => <option key={c} value={c} />)}
-      </datalist>
       <datalist id={modelListId}>
         {filteredModels.map((m) => <option key={m} value={m} />)}
       </datalist>
@@ -176,22 +173,29 @@ export default function MachineForm({ machine, suggestions, moveTargets }: Props
           error={state.errors?.title?.[0]}
         />
         <div className="grid gap-4 sm:grid-cols-2">
-          <ManufacturerPicker
+          <NameField
+            id="manufacturer"
+            name="manufacturer"
+            label="Manufacturer"
+            noun="manufacturer"
             value={manufacturer}
             onChange={handleManufacturerChange}
-            options={suggestions.manufacturers}
+            groups={[{ label: "On the site", names: suggestions.manufacturers }]}
+            aliasFor={manufacturerAlias}
             required={publishing}
+            placeholder="Start typing, e.g. Komax"
             error={state.errors?.manufacturer?.[0]}
           />
-          <Input
-            label={publishing ? "Category *" : "Category"}
+          <NameField
             id="category"
             name="category"
-            required={publishing}
+            label="Category"
+            noun="category"
             value={category}
-            onChange={(e) => handleCategoryChange((e.target as HTMLInputElement).value)}
-            placeholder="e.g. Wire Strippers"
-            list={catListId}
+            onChange={handleCategoryChange}
+            groups={categoryGroups}
+            required={publishing}
+            placeholder="e.g. Wire Processing"
             error={state.errors?.category?.[0]}
           />
         </div>

@@ -49,6 +49,9 @@ const GROUPS: Omit<CategoryGroup, "slug">[] = [
   },
 ];
 
+/** Every category name the inventory filter groups, so new entries land in a filter. */
+export const FILTER_CATEGORIES: string[] = GROUPS.flatMap((g) => g.categories);
+
 const slugify = (s: string) =>
   s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 

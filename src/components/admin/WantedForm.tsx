@@ -1,6 +1,9 @@
 "use client";
 
-import { useActionState, useTransition, type FormEvent } from "react";
+import { useActionState, useState, useTransition, type FormEvent } from "react";
+import NameField from "./NameField";
+import { manufacturerAlias } from "@/lib/manufacturers";
+import { FILTER_CATEGORIES } from "@/lib/inventory-filters";
 import { createWantedItem, updateWantedItem, type WantedFormState } from "@/actions/wanted";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
@@ -10,11 +13,16 @@ import type { WantedItem } from "@/generated/prisma/client";
 
 interface Props {
   item?: WantedItem;
+  /** Existing names to suggest, from listings and other Wanted items. */
+  manufacturers?: string[];
+  categories?: string[];
 }
 
 const initial: WantedFormState = { success: false };
 
-export default function WantedForm({ item }: Props) {
+export default function WantedForm({ item, manufacturers = [], categories = [] }: Props) {
+  const [manufacturer, setManufacturer] = useState(item?.manufacturer ?? "");
+  const [category, setCategory] = useState(item?.category ?? "");
   const action = item ? updateWantedItem.bind(null, item.id) : createWantedItem;
   const [state, formAction, pending] = useActionState(action, initial);
   const [, startTransition] = useTransition();
@@ -39,17 +47,33 @@ export default function WantedForm({ item }: Props) {
         {err("title") && <p className="text-xs text-destructive">{err("title")}</p>}
       </div>
 
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium text-foreground">Manufacturer</label>
-        <Input name="manufacturer" defaultValue={item?.manufacturer} placeholder="e.g. Komax" />
-        {err("manufacturer") && <p className="text-xs text-destructive">{err("manufacturer")}</p>}
-      </div>
+      <NameField
+        id="manufacturer"
+        name="manufacturer"
+        label="Manufacturer"
+        noun="manufacturer"
+        value={manufacturer}
+        onChange={setManufacturer}
+        groups={[{ label: "On the site", names: manufacturers }]}
+        aliasFor={manufacturerAlias}
+        placeholder="Start typing, e.g. Komax"
+        error={err("manufacturer")}
+      />
 
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium text-foreground">Category</label>
-        <Input name="category" defaultValue={item?.category} placeholder="e.g. Wire Stripper" />
-        {err("category") && <p className="text-xs text-destructive">{err("category")}</p>}
-      </div>
+      <NameField
+        id="category"
+        name="category"
+        label="Category"
+        noun="category"
+        value={category}
+        onChange={setCategory}
+        groups={[
+          { label: "On the site", names: categories },
+          { label: "Inventory filter", names: FILTER_CATEGORIES },
+        ]}
+        placeholder="e.g. Wire Processing"
+        error={err("category")}
+      />
 
       <div className="space-y-1.5">
         <label className="text-sm font-medium text-foreground">

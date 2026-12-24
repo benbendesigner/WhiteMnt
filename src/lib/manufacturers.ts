@@ -103,26 +103,33 @@ function editDistance(a: string, b: string): number {
   return prev[b.length];
 }
 
-/** Existing names that look like the typed one (for "did you mean" hints). */
-export function similarManufacturers(input: string, existing: string[], limit = 3): string[] {
+/**
+ * How closely an existing name matches what was typed: 0 same name,
+ * 1 starts the same, 2 contains it, 3+ a near spelling, Infinity no match.
+ * Ignores case, spaces and punctuation ("Pana-Vise" ~ "panavise").
+ */
+export function nameScore(input: string, name: string): number {
   const key = manufacturerKey(input);
-  if (key.length < 2) return [];
-  const alias = manufacturerAlias(input);
-  const scored = existing
-    .map((name) => {
-      const k = manufacturerKey(name);
-      let score = Infinity;
-      if (alias && name === alias) score = 0;
-      else if (k === key) score = 0;
-      else if (k.startsWith(key) || key.startsWith(k)) score = 1;
-      else if (key.length >= 4 && (k.includes(key) || key.includes(k))) score = 2;
-      else {
-        const d = editDistance(k, key);
-        if (d <= (key.length > 6 ? 2 : 1)) score = 2 + d;
-      }
-      return { name, score };
-    })
+  const k = manufacturerKey(name);
+  if (!key || !k) return Infinity;
+  if (k === key) return 0;
+  if (k.startsWith(key) || key.startsWith(k)) return 1;
+  if (key.length >= 3 && (k.includes(key) || key.includes(k))) return 2;
+  if (key.length < 3) return Infinity;
+  const d = editDistance(k, key);
+  return d <= (key.length > 6 ? 2 : 1) ? 2 + d : Infinity;
+}
+
+/** Existing names ranked by how well they match the typed one, best first. */
+export function rankNames(input: string, existing: string[], alias?: string): { name: string; score: number }[] {
+  return existing
+    .map((name) => ({ name, score: alias && name === alias ? 0 : nameScore(input, name) }))
     .filter((s) => s.score !== Infinity)
     .sort((a, b) => a.score - b.score || a.name.localeCompare(b.name));
-  return scored.slice(0, limit).map((s) => s.name);
+}
+
+/** Existing names that look like the typed one (for "did you mean" hints). */
+export function similarManufacturers(input: string, existing: string[], limit = 3): string[] {
+  if (manufacturerKey(input).length < 2) return [];
+  return rankNames(input, existing, manufacturerAlias(input)).slice(0, limit).map((s) => s.name);
 }
