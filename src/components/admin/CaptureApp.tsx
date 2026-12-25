@@ -6,7 +6,7 @@ import {
   keepStorage,
   machines as machineStore,
   photos as photoStore,
-  shrink,
+  prepare,
   type QueuedMachine,
   type QueuedPhoto,
 } from "@/lib/capture-queue";
@@ -21,6 +21,16 @@ type Row = QueuedMachine & { waiting: QueuedPhoto[] };
 
 /** "1 photo", "3 photos" as one string, so no space can go missing in the markup. */
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+// The machine being shot, so a page reload (iOS can reload a Home Screen app
+// after the camera) comes back to the same machine.
+const CURRENT_KEY = "cp-capture-current";
+
+/** What to show when saving on the phone fails. */
+function saveProblem(err: unknown): string {
+  const why = err instanceof Error && err.message ? ` (${err.message})` : "";
+  return `That didn't save on this phone${why}. Photos saved earlier are safe. Try again, and if it keeps happening, close the app and reopen it.`;
+}
 
 // Object URLs for the small pictures, made once per blob.
 const urls = new Map<string, string>();
@@ -43,7 +53,7 @@ const machineThumb = (m: Row) => (m.thumb ? blobUrl(`m-${m.id}-${m.thumb.size}`,
  */
 export default function CaptureApp() {
   const [rows, setRows] = useState<Row[]>([]);
-  const [current, setCurrent] = useState<string | null>(null);
+  const [current, setCurrentState] = useState<string | null>(null);
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -54,6 +64,28 @@ export default function CaptureApp() {
   const camRef = useRef<HTMLInputElement>(null);
   const libRef = useRef<HTMLInputElement>(null);
   const pumping = useRef(false);
+
+  const setCurrent = useCallback((id: string | null) => {
+    setCurrentState(id);
+    try {
+      if (id) localStorage.setItem(CURRENT_KEY, id);
+      else localStorage.removeItem(CURRENT_KEY);
+    } catch {
+      /* private mode */
+    }
+  }, []);
+
+  /** Run a tap's work; if saving fails, say so instead of doing nothing. */
+  async function guard(work: () => Promise<void>): Promise<boolean> {
+    setProblem(null);
+    try {
+      await work();
+      return true;
+    } catch (err) {
+      setProblem(saveProblem(err));
+      return false;
+    }
+  }
 
   const refresh = useCallback(async () => {
     const [ms, ps] = await Promise.all([machineStore.all(), photoStore.all()]);
@@ -127,7 +159,13 @@ export default function CaptureApp() {
         const body = await res.json().catch(() => ({}));
         if (res.ok && body.saved) {
           await photoStore.remove(next.id);
-          if (m) await machineStore.put({ ...m, sent: m.sent + 1, noteSent: m.noteSent || (!!m.note && m.done) });
+          // The photo is on the draft now. If updating the count fails, keep
+          // sending; the count is put right when the app next opens.
+          if (m) {
+            await machineStore
+              .put({ ...m, sent: m.sent + 1, noteSent: m.noteSent || (!!m.note && m.done) })
+              .catch(() => undefined);
+          }
         } else {
           const tries = next.tries + 1;
           await photoStore.put({
@@ -140,20 +178,37 @@ export default function CaptureApp() {
         }
         await refresh();
       }
+    } catch (err) {
+      setProblem(saveProblem(err)); // photos stay queued on the phone
     } finally {
       pumping.current = false;
-      await refresh();
+      await refresh().catch(() => undefined);
     }
   }, [refresh]);
 
   useEffect(() => {
     keepStorage();
     (async () => {
-      // Opening the app gives photos that stopped earlier another go.
-      for (const p of await photoStore.all()) {
-        if (p.status === "failed") await photoStore.put({ ...p, status: "queued", tries: 0 });
+      try {
+        // Opening the app gives photos that stopped earlier another go.
+        const ps = await photoStore.all();
+        for (const p of ps) {
+          if (p.status === "failed") await photoStore.put({ ...p, status: "queued", tries: 0 });
+        }
+        // Put right a count that didn't save: with nothing left waiting, every photo taken has sent.
+        for (const m of await machineStore.all()) {
+          if (m.sent < m.taken && !ps.some((p) => p.machineId === m.id)) {
+            await machineStore.put({ ...m, sent: m.taken });
+          }
+        }
+        await refresh();
+        // Back to the machine that was being shot, if the page reloaded mid-shoot.
+        const open = localStorage.getItem(CURRENT_KEY);
+        const m = open ? await machineStore.get(open) : undefined;
+        setCurrent(m && !m.done ? m.id : null);
+      } catch (err) {
+        setProblem(saveProblem(err));
       }
-      await refresh();
       pump();
     })();
     const on = () => { setOnline(true); pump(); };
@@ -167,9 +222,10 @@ export default function CaptureApp() {
       window.removeEventListener("offline", off);
       document.removeEventListener("visibilitychange", vis);
     };
-  }, [refresh, pump]);
+  }, [refresh, pump, setCurrent]);
 
   async function newMachine() {
+    await guard(async () => {
     const m: QueuedMachine = {
       id: crypto.randomUUID(),
       startedAt: Date.now(),
@@ -182,6 +238,7 @@ export default function CaptureApp() {
     await machineStore.put(m);
     await refresh();
     setCurrent(m.id);
+    });
   }
 
   async function addFiles(files: FileList | null) {
@@ -200,7 +257,7 @@ export default function CaptureApp() {
         const m = await machineStore.get(current);
         if (!m) return;
         const index = m.taken;
-        const [blob, thumb] = await Promise.all([shrink(file), shrink(file, 240, 0.7)]);
+        const { blob, thumb } = await prepare(file);
         const id = crypto.randomUUID();
         await photoStore.put({
           id,
@@ -219,15 +276,16 @@ export default function CaptureApp() {
         setLastShot({ id, machineId: m.id, index, url: URL.createObjectURL(thumb) });
       }
     } catch (err) {
-      setProblem(err instanceof Error ? err.message : "That photo couldn't be saved.");
+      setProblem(saveProblem(err));
     } finally {
       setBusy(false);
-      await refresh();
+      await refresh().catch(() => undefined);
       pump();
     }
   }
 
   async function deleteLast() {
+    await guard(async () => {
     if (!lastShot) return;
     const m = await machineStore.get(lastShot.machineId);
     const still = (await photoStore.all()).some((p) => p.id === lastShot.id);
@@ -236,17 +294,31 @@ export default function CaptureApp() {
     if (m.taken === lastShot.index + 1) await machineStore.put({ ...m, taken: m.taken - 1 });
     setLastShot(null);
     await refresh();
+    });
   }
 
-  async function update(id: string, change: Partial<QueuedMachine>) {
-    const m = await machineStore.get(id);
-    if (m) await machineStore.put({ ...m, ...change });
-    await refresh();
+  function update(id: string, change: Partial<QueuedMachine>): Promise<boolean> {
+    return guard(async () => {
+      const m = await machineStore.get(id);
+      if (!m) throw new Error("this machine isn't on the phone any more");
+      await machineStore.put({ ...m, ...change });
+      await refresh();
+    });
+  }
+
+  async function finish(m: Row) {
+    const note = (document.getElementById("note") as HTMLInputElement | null)?.value ?? m.note;
+    if (await update(m.id, { done: true, note })) {
+      setCurrent(null);
+      pump();
+    }
   }
 
   async function retry(m: Row) {
-    for (const p of m.waiting) if (p.status === "failed") await photoStore.put({ ...p, status: "queued", tries: 0 });
-    await refresh();
+    await guard(async () => {
+      for (const p of m.waiting) if (p.status === "failed") await photoStore.put({ ...p, status: "queued", tries: 0 });
+      await refresh();
+    });
     pump();
   }
 
@@ -278,6 +350,12 @@ export default function CaptureApp() {
         <a href="/admin/login?callbackUrl=/admin/capture" className="mb-3 rounded-xl bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-950">
           {`You're signed out. Sign in again to send ${plural(waitingTotal, "photo", "photos")}. They're safe on this phone.`}
         </a>
+      )}
+
+      {problem && (
+        <p role="alert" className="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-900">
+          {problem}
+        </p>
       )}
 
       {!cur ? (
@@ -396,7 +474,6 @@ export default function CaptureApp() {
             className="mt-1 h-12 w-full rounded-xl border border-border bg-card px-3 text-base"
           />
 
-          {problem && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900">{problem}</p>}
 
           <div className="mt-auto space-y-2 pt-6">
             {cur.taken === 0 && !cur.noPlate ? (
@@ -431,7 +508,7 @@ export default function CaptureApp() {
                 <ImagePlusIcon className="size-4" /> Add from Photos
               </button>
               <button
-                onClick={async () => { await update(cur.id, { done: true, note: (document.getElementById("note") as HTMLInputElement)?.value ?? cur.note }); setCurrent(null); pump(); }}
+                onClick={() => finish(cur)}
                 disabled={cur.taken === 0 || busy}
                 className="min-h-12 rounded-xl border border-border bg-card text-sm font-semibold disabled:opacity-40"
               >
