@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { UploadCloudIcon, XIcon, MaximizeIcon } from "lucide-react";
+import { UploadCloudIcon, XIcon, MaximizeIcon, StarIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/Badge";
 import { movePhoto } from "@/actions/machines";
@@ -11,6 +11,7 @@ export interface UploadedImage {
   cloudinaryId: string;
   altText: string;
   sortOrder: number;
+  primary?: boolean;
   role?: "nameplate" | null;
   photoId?: string | null;
   shot?: number;
@@ -82,6 +83,14 @@ export default function ImageUploader({ value, onChange, machineId, moveTargets 
     onChange(next);
   }
 
+  /** Lead the listing with this photo: it moves to the front, and stays there if more arrive from the phone. */
+  function makePrimary(idx: number) {
+    const picked = { ...value[idx], primary: true };
+    const rest = value.filter((_, i) => i !== idx).map((img) => ({ ...img, primary: false }));
+    onChange([picked, ...rest].map((img, i) => ({ ...img, sortOrder: i })));
+    toast.success(machineId ? "Primary photo changed. Save the listing to keep it." : "Primary photo changed.");
+  }
+
   function toggleNameplate(idx: number) {
     const on = value[idx].role !== "nameplate";
     onChange(value.map((img, i) => ({ ...img, role: i === idx ? (on ? "nameplate" : null) : on ? null : img.role })));
@@ -115,7 +124,16 @@ export default function ImageUploader({ value, onChange, machineId, moveTargets 
   return (
     <div className="space-y-3">
       {viewing !== null && value[viewing] && (
-        <PhotoViewer images={value} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
+        <PhotoViewer
+          images={value}
+          index={viewing}
+          onIndex={setViewing}
+          onClose={() => setViewing(null)}
+          onMakePrimary={(i) => {
+            makePrimary(i);
+            setViewing(0);
+          }}
+        />
       )}
       {error && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
@@ -179,17 +197,21 @@ export default function ImageUploader({ value, onChange, machineId, moveTargets 
                 onChange={(e) => updateAlt(i, e.target.value)}
                 className="w-full rounded border border-input bg-transparent px-1.5 py-1 text-xs outline-none focus:ring-1 focus:ring-ring"
               />
-              {i === 0 && img.role !== "nameplate" && (
-                <Badge className="absolute top-1 left-1" variant="default">
-                  Primary
-                </Badge>
-              )}
-              {img.role === "nameplate" && (
-                <Badge className="absolute top-1 left-1" variant="secondary">
-                  Nameplate
-                </Badge>
-              )}
+              <div className="pointer-events-none absolute top-1 left-1 flex flex-col items-start gap-1">
+                {i === 0 && <Badge variant="default">Primary</Badge>}
+                {img.role === "nameplate" && <Badge variant="secondary">Nameplate</Badge>}
+              </div>
               <div className="flex flex-col gap-1">
+                {i > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => makePrimary(i)}
+                    className="flex items-center gap-1 text-left text-[11px] font-semibold text-primary hover:text-foreground"
+                  >
+                    <StarIcon className="size-3" aria-hidden />
+                    Make primary
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => toggleNameplate(i)}
@@ -220,7 +242,7 @@ export default function ImageUploader({ value, onChange, machineId, moveTargets 
           ))}
         </div>
       )}
-      {value.length > 0 && <p className="text-xs text-muted-foreground">Click a photo to see it full size.</p>}
+      {value.length > 0 && <p className="text-xs text-muted-foreground">Click a photo to see it full size. The primary photo is the one shown on cards and first on the listing.</p>}
       {notes.map((img) => (
         <p key={`note-${img.photoId ?? img.cloudinaryId}`} className="rounded-md bg-muted/50 px-3 py-2 text-sm">
           <span className="font-semibold">Note from the phone, with photo {value.indexOf(img) + 1}:</span> {img.note}

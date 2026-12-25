@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { RotateCcwIcon, Trash2Icon, XIcon } from "lucide-react";
+import { CheckIcon, Loader2Icon, RotateCcwIcon, Trash2Icon, XIcon } from "lucide-react";
 import { PHOTO_ASPECT } from "@/lib/cloudinary";
+import { cn } from "@/lib/utils";
+
+const SAVED_MS = 1500; // how long "Photo 3 saved" stays up
 
 interface Props {
-  /** A full, uncropped photo; the site crops its centre to PHOTO_ASPECT. */
-  onShot: (photo: Blob) => Promise<void> | void;
+  /** A full, uncropped photo; the site crops its centre to PHOTO_ASPECT. Resolves to whether it saved on the phone. */
+  onShot: (photo: Blob) => Promise<boolean>;
   /** Close the camera and go back to the machine screen. */
   onClose: () => void;
   /** The camera couldn't open (refused, or not supported): use the iPhone camera instead. */
@@ -31,13 +34,20 @@ export default function InAppCamera({ onShot, onClose, onUnavailable, last, onDe
   const [video, setVideo] = useState<Rect | null>(null);
   const [upright, setUpright] = useState(false);
   const [flash, setFlash] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<"ready" | "saving" | "saved" | "failed">("ready");
+  const busy = phase === "saving";
   const [review, setReview] = useState(false);
   // Keep the camera running across re-renders: read the latest callback from a ref.
   const unavailable = useRef(onUnavailable);
   useEffect(() => {
     unavailable.current = onUnavailable;
   }, [onUnavailable]);
+
+  useEffect(() => {
+    if (phase !== "saved") return;
+    const t = setTimeout(() => setPhase("ready"), SAVED_MS);
+    return () => clearTimeout(t);
+  }, [phase]);
 
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -94,7 +104,7 @@ export default function InAppCamera({ onShot, onClose, onUnavailable, last, onDe
   async function shoot() {
     const v = videoRef.current;
     if (!v?.videoWidth || busy) return;
-    setBusy(true);
+    setPhase("saving");
     setFlash(true);
     setTimeout(() => setFlash(false), 120);
     try {
@@ -103,9 +113,9 @@ export default function InAppCamera({ onShot, onClose, onUnavailable, last, onDe
       c.height = v.videoHeight;
       c.getContext("2d")!.drawImage(v, 0, 0);
       const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.92));
-      if (blob) await onShot(blob);
-    } finally {
-      setBusy(false);
+      setPhase(blob && (await onShot(blob)) ? "saved" : "failed");
+    } catch {
+      setPhase("failed");
     }
   }
 
@@ -129,7 +139,15 @@ export default function InAppCamera({ onShot, onClose, onUnavailable, last, onDe
             <div className="absolute bg-black/55" style={{ left: video.left, top: frame.top + frame.height, width: video.width, height: video.top + video.height - frame.top - frame.height }} />
             <div className="absolute bg-black/55" style={{ left: video.left, top: frame.top, width: frame.left - video.left, height: frame.height }} />
             <div className="absolute bg-black/55" style={{ left: frame.left + frame.width, top: frame.top, width: video.left + video.width - frame.left - frame.width, height: frame.height }} />
-            <div className="pointer-events-none absolute rounded-sm border-2 border-white" style={frame} />
+            <div
+              data-frame
+              className={cn(
+                "pointer-events-none absolute rounded-sm border-2 border-white",
+                phase === "saved" && "border-[6px] border-green-500",
+                phase === "failed" && "border-[6px] border-red-500"
+              )}
+              style={frame}
+            />
             <span className="absolute rounded bg-black/60 px-2 py-0.5 text-xs" style={{ left: frame.left + 8, top: frame.top + 8 }}>
               Shown on the site
             </span>
@@ -140,25 +158,55 @@ export default function InAppCamera({ onShot, onClose, onUnavailable, last, onDe
             <RotateCcwIcon className="size-4" /> Turn the phone sideways to fill the frame
           </p>
         )}
-        {flash && <div className="absolute inset-0 bg-white/70" />}
+        {flash && <div className="absolute inset-0 bg-white/90" />}
+        <div
+          role="status"
+          className="pointer-events-none absolute inset-x-4 flex justify-center"
+          style={frame ? { top: frame.top + frame.height - 68 } : { bottom: 16 }}
+        >
+          {phase === "saved" && (
+            <p className="flex h-12 items-center gap-2 rounded-full bg-green-600 pr-5 pl-3.5 text-lg font-bold shadow-lg motion-safe:animate-in motion-safe:zoom-in-75">
+              <CheckIcon className="size-6" strokeWidth={3} aria-hidden /> {`Photo ${count} saved`}
+            </p>
+          )}
+          {phase === "failed" && (
+            <p className="flex h-12 items-center rounded-full bg-red-600 px-5 text-lg font-bold shadow-lg">Didn&apos;t save. Take it again.</p>
+          )}
+        </div>
       </div>
 
       <div className="flex items-center justify-between px-8 pt-4 pb-[max(env(safe-area-inset-bottom),20px)] landscape:relative landscape:col-start-2 landscape:row-start-1 landscape:mr-[max(env(safe-area-inset-right),12px)] landscape:ml-3 landscape:justify-center landscape:p-0">
         <button
-          onClick={() => last && setReview(true)}
-          disabled={!last}
-          className="size-14 overflow-hidden rounded-lg border border-white/40 bg-white/10 landscape:absolute landscape:bottom-[max(env(safe-area-inset-bottom),12px)] landscape:left-1/2 landscape:-translate-x-1/2"
+          onClick={() => {
+            if (!last) return;
+            setPhase("ready");
+            setReview(true);
+          }}
+          disabled={!last || busy}
+          className="relative size-14 rounded-lg border border-white/40 bg-white/10 landscape:absolute landscape:bottom-[max(env(safe-area-inset-bottom),12px)] landscape:left-1/2 landscape:-translate-x-1/2"
           aria-label="See the last photo"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {last && <img src={last.url} alt="" className="size-full object-cover" />}
+          {last && <img key={last.url} src={last.url} alt="" className="size-full rounded-[7px] object-cover motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-300" />}
+          {count > 0 && (
+            <span className="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-green-600 px-1.5 text-sm font-bold tabular-nums">
+              {count}
+            </span>
+          )}
         </button>
         <button
           onClick={shoot}
           disabled={busy || !frame}
-          aria-label="Take photo"
-          className="size-[74px] rounded-full border-4 border-white bg-white shadow-[inset_0_0_0_3px_black] active:scale-95 disabled:opacity-50"
-        />
+          aria-label={busy ? "Saving photo" : "Take photo"}
+          className={cn(
+            "flex size-[74px] items-center justify-center rounded-full border-4 border-white bg-white text-black shadow-[inset_0_0_0_3px_black] active:scale-95",
+            phase === "saved" && "bg-green-600 text-white",
+            !frame && "opacity-50"
+          )}
+        >
+          {phase === "saving" && <Loader2Icon className="size-8 animate-spin" aria-hidden />}
+          {phase === "saved" && <CheckIcon className="size-9" strokeWidth={3} aria-hidden />}
+        </button>
         <span className="size-14 landscape:hidden" />
       </div>
 

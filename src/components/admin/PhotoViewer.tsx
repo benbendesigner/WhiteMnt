@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeftIcon, ChevronRightIcon, XIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, StarIcon, XIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 import type { UploadedImage } from "./ImageUploader";
 
 interface Props {
@@ -9,6 +9,7 @@ interface Props {
   index: number;
   onIndex: (i: number) => void;
   onClose: () => void;
+  onMakePrimary: (i: number) => void;
 }
 
 /**
@@ -16,7 +17,7 @@ interface Props {
  * the computer. Click the photo (or Zoom) to see it at its real size and
  * scroll around it; arrow keys move between photos, Escape closes.
  */
-export default function PhotoViewer({ images, index, onIndex, onClose }: Props) {
+export default function PhotoViewer({ images, index, onIndex, onClose, onMakePrimary }: Props) {
   // Zoom belongs to one photo: moving to another goes back to fit-to-screen.
   const [zoomed, setZoomed] = useState<number | null>(null);
   const zoom = zoomed === index;
@@ -50,9 +51,20 @@ export default function PhotoViewer({ images, index, onIndex, onClose }: Props) 
       <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
         <span className="font-semibold">
           {`Photo ${index + 1} of ${images.length}`}
-          {img.role === "nameplate" ? " · Nameplate" : index === 0 ? " · Cover" : ""}
+          {index === 0 ? " · Primary" : ""}
+          {img.role === "nameplate" ? " · Nameplate" : ""}
         </span>
         <div className="flex items-center gap-2">
+          {index > 0 && (
+            <button
+              type="button"
+              onClick={() => onMakePrimary(index)}
+              className="flex items-center gap-1.5 rounded-md bg-white/10 px-3 py-1.5 font-semibold hover:bg-white/20"
+            >
+              <StarIcon className="size-4" aria-hidden />
+              Make primary
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setZoom((z) => !z)}

@@ -42,7 +42,7 @@ export async function GET() {
 
   const drafts: DraftChoice[] = rows.map((m) => {
     const images = [...((m.images as MachineImage[] | null) ?? [])].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
-    const cover = images.find((i) => i.role !== "nameplate") ?? images[0];
+    const cover = images.find((i) => i.primary) ?? images.find((i) => i.role !== "nameplate") ?? images[0];
     return {
       id: m.id,
       title: m.title,

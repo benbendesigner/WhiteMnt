@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CameraIcon, ImagePlusIcon, RotateCwIcon, ChevronLeftIcon, SearchIcon, Trash2Icon } from "lucide-react";
+import { CameraIcon, ImagePlusIcon, RotateCwIcon, ChevronLeftIcon, SearchIcon, Trash2Icon, CheckIcon } from "lucide-react";
 import {
   keepStorage,
   machines as machineStore,
@@ -335,15 +335,16 @@ export default function CaptureApp() {
     if (libRef.current) libRef.current.value = "";
   }
 
-  async function addBlobs(files: Blob[]) {
-    if (!files.length || !current) return;
+  /** Saves photos on the phone. True only if every one of them saved. */
+  async function addBlobs(files: Blob[]): Promise<boolean> {
+    if (!files.length || !current) return false;
     setBusy(true);
     setProblem(null);
     try {
       // iOS hands over one camera photo per tap, so read each one as it comes.
       for (const file of files) {
         const m = await machineStore.get(current);
-        if (!m) return;
+        if (!m) return false;
         const index = m.taken;
         const { blob, thumb } = await prepare(file);
         const id = crypto.randomUUID();
@@ -363,8 +364,10 @@ export default function CaptureApp() {
         await machineStore.put({ ...m, taken: index + 1, thumb: listThumb });
         setLastShot({ id, machineId: m.id, index, url: URL.createObjectURL(thumb) });
       }
+      return true;
     } catch (err) {
       setProblem(saveProblem(err));
+      return false;
     } finally {
       setBusy(false);
       await refresh().catch(() => undefined);
@@ -602,8 +605,10 @@ export default function CaptureApp() {
           </div>
 
           {cur.taken > 0 && (
-            <p className="mt-3 text-sm text-muted-foreground">
-              {`${plural(cur.taken, "photo", "photos")} saved on this phone · ${cur.sent} sent`}
+            <p role="status" className="mt-3 flex items-center gap-2.5 rounded-2xl bg-primary-soft px-4 py-3">
+              <CheckIcon className="size-6 shrink-0 text-primary" strokeWidth={3} aria-hidden />
+              <span className="font-bold">{`${plural(cur.taken, "photo", "photos")} saved on this phone`}</span>
+              <span className="ml-auto shrink-0 text-sm text-muted-foreground">{`${cur.sent} sent`}</span>
             </p>
           )}
           {cur.waiting.length > 0 && (
