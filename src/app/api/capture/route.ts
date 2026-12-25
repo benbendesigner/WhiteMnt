@@ -30,9 +30,9 @@ const STUB_IDS = ["sample", "cld-sample", "cld-sample-2", "cld-sample-3", "cld-s
  * capture id and a photo id already on it is skipped.
  *
  * With targetId, the photos go onto a draft that already exists (Dad picked
- * it on the phone). If that listing is no longer a draft when the first photo
- * arrives (published, sold or deleted), they go to a new draft instead, so
- * nothing changes on the live site and no photo is lost.
+ * it on the phone). Any photo that arrives after that listing stopped being a
+ * draft (published, sold or deleted) goes to a new draft instead, so nothing
+ * appears on the live site unreviewed and no photo is lost.
  */
 export async function POST(req: Request) {
   const session = await auth();
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
 
   // A note typed after the photos went: no photo, just the note.
   if (CAPTURE_ID.test(captureId) && !photoId && note && !file) {
-    const found = await findOrCreateDraft(captureId, takenAt, note, targetId);
+    const found = await findOrCreateDraft(captureId, takenAt, note, targetId, null);
     const { machine } = found;
     if (found.added) {
       await prisma.$transaction(async (tx) => {
@@ -74,7 +74,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "No photo in the request" }, { status: 400 });
   }
 
-  const found = await findOrCreateDraft(captureId, takenAt, note, targetId);
+  const found = await findOrCreateDraft(captureId, takenAt, note, targetId, photoId);
   const { machine } = found;
   const images = (machine.images as StoredImage[] | null) ?? [];
   if (images.some((i) => i.photoId === photoId)) {
@@ -91,9 +91,12 @@ export async function POST(req: Request) {
 
   // Lock the row and re-read it, so two photos of one machine arriving at
   // once can't overwrite each other's entries.
-  await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Machine" WHERE id = ${machine.id} FOR UPDATE`;
-    const fresh = await tx.machine.findUniqueOrThrow({ where: { id: machine.id } });
+    const fresh = await tx.machine.findUnique({ where: { id: machine.id } });
+    // Published or deleted in the moment since it was looked up: the phone
+    // tries again, and that try goes to a new draft.
+    if (!fresh || (found.added && fresh.status !== "DRAFT")) return "changed";
     const current = (fresh.images as StoredImage[] | null) ?? [];
     if (current.some((i) => i.photoId === photoId)) return fresh;
     if (found.added) {
@@ -111,6 +114,10 @@ export async function POST(req: Request) {
       },
     });
   });
+
+  if (result === "changed") {
+    return NextResponse.json({ error: "That draft just changed. Trying again." }, { status: 409 });
+  }
 
   revalidatePath("/admin", "layout");
   return NextResponse.json(reply(found));
@@ -142,24 +149,38 @@ function withNote(images: StoredImage[], captureId: string, note: string): Store
   );
 }
 
-async function findOrCreateDraft(captureId: string, takenAt: Date, note: string, targetId: number | null): Promise<Found> {
+async function findOrCreateDraft(
+  captureId: string,
+  takenAt: Date,
+  note: string,
+  targetId: number | null,
+  photoId: string | null
+): Promise<Found> {
   // One machine at a time per capture id: a retry that arrives while the
   // first request is still running waits here, then finds the same draft.
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${captureId}))`;
     const existing = await tx.machine.findFirst({ where: { captureId } });
-    if (existing) return { machine: existing, added: false, ...(targetId ? { rerouted: rerouteReason(existing) } : {}) };
 
     let title = captureTitle(takenAt);
     let rerouted: Found["rerouted"];
     if (targetId) {
       const target = await tx.machine.findUnique({ where: { id: targetId } });
-      // Once some of this capture's photos are on the draft, the rest follow
-      // them there, even if it was published in between.
-      const started = ((target?.images as StoredImage[] | null) ?? []).some((i) => i.capture === captureId);
-      if (target && (target.status === "DRAFT" || started)) return { machine: target, added: true };
+      const onTarget = (target?.images as StoredImage[] | null) ?? [];
+      if (target && target.status === "DRAFT") return { machine: target, added: true };
+      // Not a draft any more, so nothing new goes onto it. A repeat of a photo
+      // that already reached it is answered from there, so a retry never
+      // copies it to the new draft.
+      if (target && photoId && onTarget.some((i) => i.photoId === photoId)) return { machine: target, added: true };
+      // Everything else goes to the one new draft for this capture. A late
+      // note follows the photos to the new draft, or stays with them on the
+      // old one if none went to a new draft.
+      if (existing) return { machine: existing, added: false, rerouted: rerouteReason(existing) };
+      if (target && !photoId && onTarget.some((i) => i.capture === captureId)) return { machine: target, added: true };
       rerouted = !target ? "deleted" : target.status === "SOLD" ? "sold" : "published";
       title = `Phone photos for ${target ? target.title : `deleted draft #${targetId}`}`.slice(0, 200);
+    } else if (existing) {
+      return { machine: existing, added: false };
     }
     const slug = await uniqueSlug(title, async (s) => !!(await tx.machine.findUnique({ where: { slug: s } })));
     const machine = await tx.machine.create({

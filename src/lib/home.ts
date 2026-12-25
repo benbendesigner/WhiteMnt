@@ -1,5 +1,6 @@
+import { publicImages } from "@/lib/public-images";
 import { prisma } from "@/lib/prisma";
-import type { MachineCardData, MachineImage } from "@/types";
+import type { MachineCardData } from "@/types";
 import type { Prisma } from "@/generated/prisma/client";
 
 const VISIBLE: Prisma.MachineWhereInput = { status: { in: ["ACTIVE", "PENDING"] } };
@@ -47,7 +48,7 @@ export async function getHomepageData(): Promise<{
       callForPrice: m.callForPrice,
       dateListed: m.dateListed,
       price: m.price !== null ? Number(m.price) : null,
-      images: Array.isArray(m.images) ? (m.images as MachineImage[]) : [],
+      images: publicImages(m.images),
     })),
   };
 }

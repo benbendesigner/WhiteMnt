@@ -192,7 +192,7 @@ export default function CaptureApp() {
             // draft for these photos; remember which, to say so on the list.
             const landed =
               m.target && body.machineId && body.machineId !== m.target.id
-                ? { id: body.machineId, title: String(body.title ?? "a new draft"), rerouted: body.rerouted }
+                ? m.landed ?? { id: body.machineId, title: String(body.title ?? "a new draft"), rerouted: body.rerouted, before: m.sent }
                 : m.landed;
             await machineStore
               .put({ ...m, sent: m.sent + 1, noteSent: m.noteSent || (!!m.note && m.done), landed })
@@ -506,7 +506,9 @@ export default function CaptureApp() {
                   </div>
                   {r.target && r.landed && r.landed.id !== r.target.id && (
                     <p className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-sm text-amber-950">
-                      {`That draft ${REROUTED[r.landed.rerouted ?? ""] ?? "wasn't a draft any more"}, so these photos went to a new draft, "${r.landed.title}".`}
+                      {r.landed.before
+                        ? `That draft ${REROUTED[r.landed.rerouted ?? ""] ?? "stopped being a draft"} while these sent: ${plural(r.landed.before, "photo", "photos")} went onto it first, and the rest went to a new draft, "${r.landed.title}".`
+                        : `That draft ${REROUTED[r.landed.rerouted ?? ""] ?? "wasn't a draft any more"}, so these photos went to a new draft, "${r.landed.title}".`}
                     </p>
                   )}
                   {failed.length > 0 && (

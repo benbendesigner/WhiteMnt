@@ -17,7 +17,7 @@ export type QueuedMachine = {
   /** An existing draft picked on the phone; the photos go onto it instead of a new one. */
   target?: { id: number; title: string; photos: number };
   /** Where the site says the photos went, if not the picked draft (it was published or deleted). */
-  landed?: { id: number; title: string; rerouted?: string };
+  landed?: { id: number; title: string; rerouted?: string; before?: number };
 };
 
 export type QueuedPhoto = {

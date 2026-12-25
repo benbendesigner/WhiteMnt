@@ -1,3 +1,4 @@
+import { publicImages } from "@/lib/public-images";
 import { notFound } from "next/navigation";
 import TrackListingView from "@/components/inventory/TrackListingView";
 import type { Metadata } from "next";
@@ -12,7 +13,6 @@ import StatusBadge from "@/components/inventory/StatusBadge";
 import ListingActions from "@/components/inventory/ListingActions";
 import { SITE_NAME, CONTACT_PHONE, CONTACT_PHONE_TEL } from "@/lib/constants";
 import { formatCondition } from "@/lib/format";
-import type { MachineImage } from "@/types";
 import Link from "next/link";
 
 export async function generateStaticParams() {
@@ -36,7 +36,7 @@ export async function generateMetadata({
   const machine = await prisma.machine.findUnique({ where: { slug } });
   if (!machine) return { title: "Machine Not Found" };
 
-  const images = Array.isArray(machine.images) ? (machine.images as MachineImage[]) : [];
+  const images = publicImages(machine.images);
   const ogImage = images[0]
     ? cloudinaryUrl(images[0].cloudinaryId, { width: 1200, height: 630, crop: "fill" })
     : undefined;
@@ -71,7 +71,7 @@ export default async function MachinePage({
 
   // Views are counted by TrackListingView in the browser, once per visitor per day, without bots.
 
-  const images = Array.isArray(machine.images) ? (machine.images as MachineImage[]) : [];
+  const images = publicImages(machine.images);
 
   const jsonLd = {
     "@context": "https://schema.org",
