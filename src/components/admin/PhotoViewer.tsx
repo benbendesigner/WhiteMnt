@@ -46,7 +46,7 @@ export default function PhotoViewer({ images, index, onIndex, onClose }: Props) 
   const original = `https://res.cloudinary.com/${cloud}/image/upload/${img.cloudinaryId}`;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Photo" className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white">
+    <div role="dialog" aria-modal="true" aria-label="Photo" className="fixed inset-0 z-50 flex flex-col bg-black text-white">
       <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
         <span className="font-semibold">
           {`Photo ${index + 1} of ${images.length}`}
