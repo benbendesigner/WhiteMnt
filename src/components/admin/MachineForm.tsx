@@ -99,6 +99,10 @@ export default function MachineForm({ machine, suggestions, moveTargets }: Props
       }));
   });
 
+  const [seenPhotos] = useState(() =>
+    JSON.stringify(((machine?.images as MachineImage[] | null) ?? []).map((i) => i.photoId).filter(Boolean))
+  );
+
   const [specRows, setSpecRows] = useState<{ key: string; value: string }[]>(() => {
     if (!machine?.specs || typeof machine.specs !== "object") return [];
     return Object.entries(machine.specs as Record<string, string>).map(([key, value]) => ({
@@ -151,6 +155,8 @@ export default function MachineForm({ machine, suggestions, moveTargets }: Props
 
       <input type="hidden" name="specs" value={specsJson} />
       <input type="hidden" name="images" value={JSON.stringify(images)} />
+      {/* Phone photos this page loaded with; any newer ones arriving while it's open are kept on save. */}
+      <input type="hidden" name="seenPhotos" value={seenPhotos} />
 
       {/* Datalists — category and model filter based on selected manufacturer */}
       <datalist id={catListId}>

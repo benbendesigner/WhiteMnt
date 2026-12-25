@@ -33,3 +33,17 @@ export function orderCaptureImages<T extends MachineImage & { shot?: number }>(i
   }
   return sorted.map((img, i) => ({ ...img, sortOrder: i }));
 }
+
+/**
+ * Photos added from the phone to a draft that already existed: the draft's
+ * own photos keep their order and cover, and this capture's follow in shot
+ * order. A draft with no photos of its own is ordered like a new capture.
+ */
+export function orderAddedImages<T extends MachineImage & { shot?: number }>(images: T[], captureId: string): T[] {
+  const others = images
+    .filter((i) => i.capture !== captureId)
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  if (!others.length) return orderCaptureImages(images);
+  const mine = images.filter((i) => i.capture === captureId).sort((a, b) => (a.shot ?? 0) - (b.shot ?? 0));
+  return [...others, ...mine].map((img, i) => ({ ...img, sortOrder: i }));
+}

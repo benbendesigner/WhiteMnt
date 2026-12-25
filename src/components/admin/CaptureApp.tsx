@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CameraIcon, ImagePlusIcon, RotateCwIcon, ChevronLeftIcon } from "lucide-react";
+import { CameraIcon, ImagePlusIcon, RotateCwIcon, ChevronLeftIcon, SearchIcon } from "lucide-react";
 import {
   keepStorage,
   machines as machineStore,
@@ -12,6 +12,7 @@ import {
 } from "@/lib/capture-queue";
 import { cn } from "@/lib/utils";
 import InAppCamera from "./InAppCamera";
+import type { DraftChoice } from "@/app/api/capture/drafts/route";
 
 const MAX_TRIES = 3;
 const HOLD_MS = 6000; // a new photo waits this long, so the last shot can still be deleted
@@ -25,6 +26,24 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 // The machine being shot, so a page reload (iOS can reload a Home Screen app
 // after the camera) comes back to the same machine.
 const CURRENT_KEY = "cp-capture-current";
+// The last list of drafts, so a draft can still be picked with no signal.
+const DRAFTS_KEY = "cp-capture-drafts";
+
+type DraftList = { drafts: DraftChoice[]; at: number };
+
+function cachedDrafts(): DraftList | null {
+  try {
+    const raw = localStorage.getItem(DRAFTS_KEY);
+    return raw ? (JSON.parse(raw) as DraftList) : null;
+  } catch {
+    return null;
+  }
+}
+
+const REROUTED: Record<string, string> = { published: "was published", sold: "was marked sold", deleted: "was deleted" };
+
+/** The row's name: the picked draft's title, or "Machine 3" for a new one. */
+const rowName = (r: QueuedMachine, n: number) => r.target?.title ?? `Machine ${n}`;
 
 /** What to show when saving on the phone fails. */
 function saveProblem(err: unknown): string {
@@ -61,6 +80,11 @@ export default function CaptureApp() {
   const [camera, setCamera] = useState(false);
   const [cameraFailed, setCameraFailed] = useState(false);
   const [lastShot, setLastShot] = useState<{ id: string; machineId: string; index: number; url: string } | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [draftList, setDraftList] = useState<DraftList | null>(null);
+  const [draftsLoading, setDraftsLoading] = useState(false);
+  const [draftsError, setDraftsError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const camRef = useRef<HTMLInputElement>(null);
   const libRef = useRef<HTMLInputElement>(null);
   const pumping = useRef(false);
@@ -123,6 +147,7 @@ export default function CaptureApp() {
           nf.append("captureId", noteOwed.id);
           nf.append("note", noteOwed.note);
           nf.append("takenAt", String(noteOwed.startedAt));
+          if (noteOwed.target) nf.append("targetId", String(noteOwed.target.id));
           let nr: Response;
           try {
             nr = await fetch("/api/capture", { method: "POST", body: nf, credentials: "same-origin" });
@@ -143,6 +168,7 @@ export default function CaptureApp() {
         if (next.role) fd.append("role", next.role);
         fd.append("takenAt", String(m?.startedAt ?? next.takenAt));
         if (m?.note) fd.append("note", m.note);
+        if (m?.target) fd.append("targetId", String(m.target.id));
         fd.append("file", next.blob, `${next.id}.jpg`);
 
         let res: Response;
@@ -162,8 +188,14 @@ export default function CaptureApp() {
           // The photo is on the draft now. If updating the count fails, keep
           // sending; the count is put right when the app next opens.
           if (m) {
+            // If the picked draft was published or deleted, the site made a new
+            // draft for these photos; remember which, to say so on the list.
+            const landed =
+              m.target && body.machineId && body.machineId !== m.target.id
+                ? m.landed ?? { id: body.machineId, title: String(body.title ?? "a new draft"), rerouted: body.rerouted, before: m.sent }
+                : m.landed;
             await machineStore
-              .put({ ...m, sent: m.sent + 1, noteSent: m.noteSent || (!!m.note && m.done) })
+              .put({ ...m, sent: m.sent + 1, noteSent: m.noteSent || (!!m.note && m.done), landed })
               .catch(() => undefined);
           }
         } else {
@@ -238,6 +270,55 @@ export default function CaptureApp() {
     await machineStore.put(m);
     await refresh();
     setCurrent(m.id);
+    });
+  }
+
+  async function openPicker() {
+    setPicking(true);
+    setQuery("");
+    setDraftsError(null);
+    const cached = cachedDrafts();
+    if (cached) setDraftList(cached);
+    if (!navigator.onLine) return;
+    setDraftsLoading(true);
+    try {
+      const res = await fetch("/api/capture/drafts", { credentials: "same-origin", cache: "no-store" });
+      if (res.status === 401 || res.redirected) {
+        setSignedOut(true);
+        return;
+      }
+      if (!res.ok) throw new Error(`The site answered ${res.status}`);
+      const list: DraftList = { drafts: (await res.json()).drafts ?? [], at: Date.now() };
+      setDraftList(list);
+      try {
+        localStorage.setItem(DRAFTS_KEY, JSON.stringify(list));
+      } catch {
+        /* full or private mode: the list just won't be there offline */
+      }
+    } catch (err) {
+      setDraftsError(err instanceof Error ? err.message : "Couldn't load the drafts");
+    } finally {
+      setDraftsLoading(false);
+    }
+  }
+
+  async function pickDraft(d: DraftChoice) {
+    await guard(async () => {
+      const m: QueuedMachine = {
+        id: crypto.randomUUID(),
+        startedAt: Date.now(),
+        note: "",
+        // A draft that already has its nameplate photo goes straight to the rest.
+        noPlate: d.hasNameplate,
+        done: false,
+        taken: 0,
+        sent: 0,
+        target: { id: d.id, title: d.title, photos: d.photos },
+      };
+      await machineStore.put(m);
+      await refresh();
+      setPicking(false);
+      setCurrent(m.id);
     });
   }
 
@@ -358,7 +439,18 @@ export default function CaptureApp() {
         </p>
       )}
 
-      {!cur ? (
+      {!cur && picking ? (
+        <DraftPicker
+          list={draftList}
+          loading={draftsLoading}
+          error={draftsError}
+          online={online}
+          query={query}
+          onQuery={setQuery}
+          onPick={pickDraft}
+          onBack={() => setPicking(false)}
+        />
+      ) : !cur ? (
         <>
           <header className="mb-4 flex items-center justify-between">
             <h1 className="text-xl font-bold">Capture</h1>
@@ -379,6 +471,12 @@ export default function CaptureApp() {
           <button onClick={newMachine} className="min-h-14 w-full rounded-2xl bg-primary text-lg font-bold text-primary-foreground">
             + New machine
           </button>
+          <button
+            onClick={openPicker}
+            className="mt-2 min-h-12 w-full rounded-2xl border border-border bg-card text-base font-semibold"
+          >
+            Add photos to a draft
+          </button>
 
           <h2 className="mt-6 mb-2 text-sm font-semibold text-muted-foreground">Recent machines</h2>
           {!rows.length && <p className="text-sm text-muted-foreground">Nothing yet. Tap New machine when you&apos;re at the first one.</p>}
@@ -396,7 +494,7 @@ export default function CaptureApp() {
                       )}
                     </span>
                     <button className="min-w-0 flex-1 text-left" onClick={() => !r.done && setCurrent(r.id)} disabled={r.done}>
-                      <span className="block font-semibold">Machine {rows.length - i}</span>
+                      <span className="block truncate font-semibold">{rowName(r, rows.length - i)}</span>
                       <span className="block text-xs text-muted-foreground">
                         {`${r.sent} of ${r.taken} sent · ${new Date(r.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${r.done ? "" : " · still shooting"}`}
                       </span>
@@ -406,6 +504,13 @@ export default function CaptureApp() {
                     </button>
                     <StatusChip row={r} online={online} />
                   </div>
+                  {r.target && r.landed && r.landed.id !== r.target.id && (
+                    <p className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-sm text-amber-950">
+                      {r.landed.before
+                        ? `That draft ${REROUTED[r.landed.rerouted ?? ""] ?? "stopped being a draft"} while these sent: ${plural(r.landed.before, "photo", "photos")} went onto it first, and the rest went to a new draft, "${r.landed.title}".`
+                        : `That draft ${REROUTED[r.landed.rerouted ?? ""] ?? "wasn't a draft any more"}, so these photos went to a new draft, "${r.landed.title}".`}
+                    </p>
+                  )}
                   {failed.length > 0 && (
                     <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900">
                       <span>{`${failed.length} didn't send (${failed[0].error}). Still on this phone.`}</span>
@@ -419,7 +524,7 @@ export default function CaptureApp() {
             })}
           </ul>
           <p className="mt-auto pt-6 text-center text-xs text-muted-foreground">
-            Each machine arrives in Listings as a draft, with its nameplate marked.
+            Each new machine arrives in Listings as a draft, with its nameplate marked. Photos added to a draft go after its own.
           </p>
         </>
       ) : (
@@ -428,9 +533,14 @@ export default function CaptureApp() {
             <button onClick={() => setCurrent(null)} className="flex items-center gap-1 text-sm font-semibold">
               <ChevronLeftIcon className="size-4" /> Back
             </button>
-            <h1 className="text-lg font-bold">Machine {rows.findIndex((r) => r.id === cur.id) + 1}</h1>
-            <span className="w-12" />
+            <h1 className="min-w-0 truncate px-2 text-lg font-bold">{rowName(cur, rows.findIndex((r) => r.id === cur.id) + 1)}</h1>
+            <span className="w-12 shrink-0" />
           </header>
+          {cur.target && (
+            <p className="mb-3 -mt-1 text-center text-xs text-muted-foreground">
+              {`Adding to this draft${cur.target.photos ? `, after its ${plural(cur.target.photos, "photo", "photos")}` : ""}`}
+            </p>
+          )}
 
           <div className="rounded-2xl bg-muted/60 px-4 py-5 text-center">
             <p className="text-lg font-bold">{cur.taken === 0 && !cur.noPlate ? "Nameplate first" : "Now the rest of it"}</p>
@@ -466,6 +576,9 @@ export default function CaptureApp() {
           <label className="mt-4 block text-sm font-semibold text-muted-foreground" htmlFor="note">
             Quick note for later (optional)
           </label>
+          {cur.target && (
+            <p className="text-xs text-muted-foreground">Kept with these photos. The draft&apos;s description isn&apos;t changed.</p>
+          )}
           <input
             id="note"
             defaultValue={cur.note}
@@ -524,6 +637,120 @@ export default function CaptureApp() {
         </>
       )}
     </div>
+  );
+}
+
+/** Words to match a draft by: its title, maker, model, serial and number. */
+const haystack = (d: DraftChoice) =>
+  `${d.title} ${d.manufacturer} ${d.model ?? ""} ${d.serialNumber ?? ""} #${d.id}`.toLowerCase();
+
+function DraftPicker({
+  list,
+  loading,
+  error,
+  online,
+  query,
+  onQuery,
+  onPick,
+  onBack,
+}: {
+  list: DraftList | null;
+  loading: boolean;
+  error: string | null;
+  online: boolean;
+  query: string;
+  onQuery: (q: string) => void;
+  onPick: (d: DraftChoice) => void;
+  onBack: () => void;
+}) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (list?.drafts ?? []).filter((d) => words.every((w) => haystack(d).includes(w)));
+  const shown = matches.slice(0, 60);
+  const cloud = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  const day = (iso: string) => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
+
+  return (
+    <>
+      <header className="mb-3 flex items-center justify-between">
+        <button onClick={onBack} className="flex items-center gap-1 text-sm font-semibold">
+          <ChevronLeftIcon className="size-4" /> Back
+        </button>
+        <h1 className="text-lg font-bold">Add photos to a draft</h1>
+        <span className="w-12" />
+      </header>
+
+      <label className="relative block">
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <span className="sr-only">Find a draft</span>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          placeholder="Title, model or serial"
+          autoComplete="off"
+          className="h-12 w-full rounded-xl border border-border bg-card pr-3 pl-9 text-base"
+        />
+      </label>
+
+      {!online && list && (
+        <p className="mt-3 rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-950">
+          {`No signal. This is the list from ${new Date(list.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Photos will send when you're back online.`}
+        </p>
+      )}
+      {!online && !list && (
+        <p className="mt-3 rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-950">
+          No signal, and the drafts haven&apos;t loaded on this phone yet. Use New machine for now, or try again with signal.
+        </p>
+      )}
+      {error && (
+        <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-900">
+          {`Couldn't load the drafts (${error}).${list ? " Showing the last list this phone saved." : ""}`}
+        </p>
+      )}
+      {loading && !list && <p className="mt-4 text-sm text-muted-foreground">Loading drafts…</p>}
+
+      {list && (
+        <p className="mt-3 mb-2 text-xs font-semibold text-muted-foreground">
+          {words.length ? plural(matches.length, "match", "matches") : `${plural(matches.length, "draft", "drafts")}, last changed first`}
+          {matches.length > shown.length ? ` · first ${shown.length} shown` : ""}
+        </p>
+      )}
+      <ul className="space-y-2 pb-4">
+        {shown.map((d) => (
+          <li key={d.id}>
+            <button
+              onClick={() => onPick(d)}
+              className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3 text-left"
+            >
+              <span className="size-12 shrink-0 overflow-hidden rounded-lg bg-muted">
+                {d.cover && cloud && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`https://res.cloudinary.com/${cloud}/image/upload/w_96,h_96,c_fill,f_auto,q_auto/${d.cover}`}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{d.title}</span>
+                {(d.model || d.serialNumber) && (
+                  <span className="block truncate text-xs text-foreground/80">
+                    {[d.model, d.serialNumber && `S/N ${d.serialNumber}`].filter(Boolean).join(" · ")}
+                  </span>
+                )}
+                <span className="block text-xs text-muted-foreground">
+                  {`${d.photos ? plural(d.photos, "photo", "photos") : "No photos yet"} · #${d.id} · added ${day(d.dateListed)}`}
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {list && words.length > 0 && !matches.length && (
+        <p className="text-sm text-muted-foreground">No draft matches that. Try part of the model or serial, or use New machine.</p>
+      )}
+    </>
   );
 }
 

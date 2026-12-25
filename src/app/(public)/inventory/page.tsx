@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { publicImages } from "@/lib/public-images";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import InventoryBrowser from "@/components/inventory/InventoryBrowser";
@@ -42,9 +43,7 @@ async function getItems(): Promise<InventoryItem[]> {
   return machines.map((m) => ({
     ...m,
     price: m.price !== null ? Number(m.price) : null,
-    images: Array.isArray(m.images)
-      ? (m.images as { cloudinaryId: string; altText?: string; sortOrder?: number }[])
-      : [],
+    images: publicImages(m.images),
   }));
 }
 

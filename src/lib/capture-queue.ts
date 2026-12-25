@@ -14,6 +14,10 @@ export type QueuedMachine = {
   sent: number; // photos the site has confirmed
   thumb?: Blob; // small picture for the list, kept after the photos send
   noteSent?: boolean; // the note has reached the draft
+  /** An existing draft picked on the phone; the photos go onto it instead of a new one. */
+  target?: { id: number; title: string; photos: number };
+  /** Where the site says the photos went, if not the picked draft (it was published or deleted). */
+  landed?: { id: number; title: string; rerouted?: string; before?: number };
 };
 
 export type QueuedPhoto = {
