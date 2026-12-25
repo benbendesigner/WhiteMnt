@@ -146,7 +146,7 @@ export async function updateMachine(
 
     await prisma.machine.update({
       where: { id },
-      data: { ...data, specs: specs ?? undefined, images: images ?? [] },
+      data: { ...data, specs: specs ?? undefined, images: keepLatePhonePhotos(images ?? [], existing.images, formData.get("seenPhotos")) },
     });
 
     revalidatePath("/inventory");
@@ -389,4 +389,26 @@ export async function deleteMachine(id: number) {
   revalidatePath("/inventory");
   revalidatePath(`/inventory/${machine.slug}`);
   revalidatePath("/");
+}
+
+/**
+ * Photos sent from the phone while the edit page was open aren't in the form,
+ * and saving would drop them. Keep any phone photo the page never loaded,
+ * after the form's own. A photo the page loaded and Dad removed stays removed.
+ */
+function keepLatePhonePhotos(submitted: MachineImage[], stored: unknown, seenField: FormDataEntryValue | null): MachineImage[] {
+  if (typeof seenField !== "string") return submitted;
+  let seen: string[];
+  try {
+    seen = JSON.parse(seenField);
+  } catch {
+    return submitted;
+  }
+  if (!Array.isArray(seen)) return submitted;
+  const inForm = new Set(submitted.map((i) => i.photoId).filter(Boolean));
+  const late = ((stored as MachineImage[] | null) ?? []).filter(
+    (i) => i.photoId && !seen.includes(i.photoId) && !inForm.has(i.photoId)
+  );
+  if (!late.length) return submitted;
+  return [...submitted, ...late].map((img, i) => ({ ...img, sortOrder: i }));
 }

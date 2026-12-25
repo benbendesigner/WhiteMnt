@@ -48,6 +48,10 @@ export type MachineImage = {
   role?: "nameplate" | null;
   /** Id the phone capture app gave the photo, so a repeat send is skipped. */
   photoId?: string | null;
+  /** Capture id of the phone session that sent it, when it was added to an existing draft. */
+  capture?: string | null;
+  /** Dad's note typed on the phone with these photos, when the draft already had a description. */
+  note?: string | null;
 };
 
 export type MachineCardData = Omit<

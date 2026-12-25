@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { UploadCloudIcon, XIcon } from "lucide-react";
+import { UploadCloudIcon, XIcon, MaximizeIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/Badge";
 import { movePhoto } from "@/actions/machines";
+import PhotoViewer from "./PhotoViewer";
 
 export interface UploadedImage {
   cloudinaryId: string;
@@ -13,6 +14,8 @@ export interface UploadedImage {
   role?: "nameplate" | null;
   photoId?: string | null;
   shot?: number;
+  capture?: string | null;
+  note?: string | null;
 }
 
 export interface MoveTarget {
@@ -31,6 +34,7 @@ interface Props {
 
 export default function ImageUploader({ value, onChange, machineId, moveTargets = [] }: Props) {
   const [moving, setMoving] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -106,8 +110,13 @@ export default function ImageUploader({ value, onChange, machineId, moveTargets 
     onChange(next);
   }
 
+  const notes = value.filter((img) => img.note);
+
   return (
     <div className="space-y-3">
+      {viewing !== null && value[viewing] && (
+        <PhotoViewer images={value} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
+      )}
       {error && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
       )}
@@ -139,12 +148,23 @@ export default function ImageUploader({ value, onChange, machineId, moveTargets 
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
           {value.map((img, i) => (
             <div key={img.photoId ?? `${img.cloudinaryId}-${i}`} className="group relative space-y-1">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={`https://res.cloudinary.com/${cloudName}/image/upload/w_200,h_150,c_fill,f_auto/${img.cloudinaryId}`}
-                alt={img.altText}
-                className="h-24 w-full rounded-md object-cover"
-              />
+              <button
+                type="button"
+                onClick={() => setViewing(i)}
+                title="See this photo full size"
+                className="relative block w-full cursor-zoom-in overflow-hidden rounded-md"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`https://res.cloudinary.com/${cloudName}/image/upload/w_200,h_150,c_fill,f_auto/${img.cloudinaryId}`}
+                  alt={img.altText}
+                  className="h-24 w-full object-cover"
+                />
+                <span className="absolute right-1 bottom-1 rounded bg-black/60 p-1 text-white">
+                  <MaximizeIcon className="size-3" />
+                  <span className="sr-only">See full size</span>
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => remove(i)}
@@ -200,6 +220,12 @@ export default function ImageUploader({ value, onChange, machineId, moveTargets 
           ))}
         </div>
       )}
+      {value.length > 0 && <p className="text-xs text-muted-foreground">Click a photo to see it full size.</p>}
+      {notes.map((img) => (
+        <p key={`note-${img.photoId ?? img.cloudinaryId}`} className="rounded-md bg-muted/50 px-3 py-2 text-sm">
+          <span className="font-semibold">Note from the phone, with photo {value.indexOf(img) + 1}:</span> {img.note}
+        </p>
+      ))}
     </div>
   );
 }
