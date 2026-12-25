@@ -255,6 +255,7 @@ export async function movePhoto(
     const lastShot = Math.max(-1, ...toImgs.map((i) => i.shot ?? i.sortOrder ?? 0));
     const moved: Img = {
       ...img,
+      primary: false,
       shot: lastShot + 1,
       role: img.role === "nameplate" && !toImgs.some((i) => i.role === "nameplate") ? "nameplate" : null,
     };

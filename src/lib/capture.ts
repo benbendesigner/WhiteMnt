@@ -15,16 +15,23 @@ export function captureTitle(when: Date, timeZone = "America/New_York"): string 
   return `Phone capture ${s}`;
 }
 
+/** The photo picked as primary leads, whatever order the rest are in. */
+function primaryFirst<T extends MachineImage>(images: T[]): T[] {
+  const i = images.findIndex((img) => img.primary);
+  return i > 0 ? [images[i], ...images.slice(0, i), ...images.slice(i + 1)] : images;
+}
+
 /**
  * Put a capture's photos in shot order, but never lead with the nameplate:
  * the first photo is the cover on the site, and a data plate makes a poor one.
+ * A photo picked as primary in the editor leads instead, nameplate or not.
  * Photos without a capture index keep their place after the captured ones.
  */
 export function orderCaptureImages<T extends MachineImage & { shot?: number }>(images: T[]): T[] {
-  const sorted = [...images].sort(
-    (a, b) => (a.shot ?? a.sortOrder ?? 0) - (b.shot ?? b.sortOrder ?? 0)
+  const sorted = primaryFirst(
+    [...images].sort((a, b) => (a.shot ?? a.sortOrder ?? 0) - (b.shot ?? b.sortOrder ?? 0))
   );
-  if (sorted.length > 1 && sorted[0].role === "nameplate") {
+  if (sorted.length > 1 && !sorted[0].primary && sorted[0].role === "nameplate") {
     const firstOther = sorted.findIndex((i) => i.role !== "nameplate");
     if (firstOther > 0) {
       const [cover] = sorted.splice(firstOther, 1);
@@ -45,5 +52,5 @@ export function orderAddedImages<T extends MachineImage & { shot?: number }>(ima
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   if (!others.length) return orderCaptureImages(images);
   const mine = images.filter((i) => i.capture === captureId).sort((a, b) => (a.shot ?? 0) - (b.shot ?? 0));
-  return [...others, ...mine].map((img, i) => ({ ...img, sortOrder: i }));
+  return primaryFirst([...others, ...mine]).map((img, i) => ({ ...img, sortOrder: i }));
 }

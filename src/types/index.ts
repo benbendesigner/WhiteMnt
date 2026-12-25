@@ -44,7 +44,9 @@ export type MachineImage = {
   cloudinaryId: string;
   altText?: string | null;
   sortOrder?: number;
-  /** "nameplate" marks the data-plate photo; it is never used as the cover. */
+  /** Picked in the listing editor to lead the listing. Without one, the first photo leads. */
+  primary?: boolean;
+  /** "nameplate" marks the data-plate photo; it isn't the cover unless picked as primary. */
   role?: "nameplate" | null;
   /** Id the phone capture app gave the photo, so a repeat send is skipped. */
   photoId?: string | null;
