@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CameraIcon, ImagePlusIcon, RotateCwIcon, ChevronLeftIcon, SearchIcon } from "lucide-react";
+import { CameraIcon, ImagePlusIcon, RotateCwIcon, ChevronLeftIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import {
   keepStorage,
   machines as machineStore,
@@ -88,6 +88,9 @@ export default function CaptureApp() {
   const camRef = useRef<HTMLInputElement>(null);
   const libRef = useRef<HTMLInputElement>(null);
   const pumping = useRef(false);
+  // Machines taken off this phone. A send already under way must not write one back.
+  const removed = useRef(new Set<string>());
+  const [removing, setRemoving] = useState<string | null>(null);
 
   const setCurrent = useCallback((id: string | null) => {
     setCurrentState(id);
@@ -132,7 +135,9 @@ export default function CaptureApp() {
     try {
       for (;;) {
         if (!navigator.onLine) break;
-        const [ms, ps] = await Promise.all([machineStore.all(), photoStore.all()]);
+        const stored = await Promise.all([machineStore.all(), photoStore.all()]);
+        const ms = stored[0].filter((m) => !removed.current.has(m.id));
+        const ps = stored[1].filter((p) => !removed.current.has(p.machineId));
         const order = new Map(ms.map((m) => [m.id, m.startedAt]));
         const fresh = ps.filter((p) => p.status === "queued" && Date.now() - p.takenAt < HOLD_MS);
         if (fresh.length) setTimeout(() => pump(), HOLD_MS);
@@ -155,6 +160,7 @@ export default function CaptureApp() {
             break;
           }
           if (nr.status === 401 || nr.redirected) { setSignedOut(true); break; }
+          if (removed.current.has(noteOwed.id)) continue;
           if (!nr.ok) break; // try again next time the app opens or the signal returns
           await machineStore.put({ ...noteOwed, noteSent: true });
           continue;
@@ -183,6 +189,7 @@ export default function CaptureApp() {
         }
         setSignedOut(false);
         const body = await res.json().catch(() => ({}));
+        if (removed.current.has(next.machineId)) continue;
         if (res.ok && body.saved) {
           await photoStore.remove(next.id);
           // The photo is on the draft now. If updating the count fails, keep
@@ -403,6 +410,20 @@ export default function CaptureApp() {
     pump();
   }
 
+  /** Take a machine off this phone, with any photos still waiting. Its draft on the site is left alone. */
+  async function removeMachine(m: Row) {
+    removed.current.add(m.id);
+    const ok = await guard(async () => {
+      // Photos first: one left behind without its machine would still be sent.
+      for (const p of await photoStore.all()) if (p.machineId === m.id) await photoStore.remove(p.id);
+      await machineStore.remove(m.id);
+    });
+    if (!ok) removed.current.delete(m.id);
+    setRemoving(null);
+    await refresh().catch(() => undefined);
+    pump();
+  }
+
   const waitingTotal = rows.reduce((n, r) => n + r.waiting.length, 0);
   const sendingTotal = rows.reduce((n, r) => n + r.waiting.filter((p) => p.status === "queued").length, 0);
   const cur = rows.find((r) => r.id === current);
@@ -503,7 +524,36 @@ export default function CaptureApp() {
                       </span>
                     </button>
                     <StatusChip row={r} online={online} />
+                    <button
+                      onClick={() => setRemoving(removing === r.id ? null : r.id)}
+                      disabled={busy}
+                      aria-expanded={removing === r.id}
+                      aria-label={`Remove ${rowName(r, rows.length - i)}`}
+                      className="-mr-2 -ml-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground disabled:opacity-40"
+                    >
+                      <Trash2Icon className="size-[18px]" />
+                    </button>
                   </div>
+                  {removing === r.id && (
+                    <div role="group" aria-label="Confirm remove" className={cn("mt-2 rounded-xl px-3 py-3 text-sm", r.waiting.length ? "bg-red-50 text-red-900" : "bg-muted")}>
+                      <p>
+                        {r.waiting.length > 0 && (
+                          <strong>{`${plural(r.waiting.length, "photo hasn't", "photos haven't")} been sent and will be deleted for good. `}</strong>
+                        )}
+                        {r.sent > 0
+                          ? "This takes it off this phone's list. Photos already sent stay on the draft in Listings."
+                          : r.waiting.length === 0 && "This takes it off this phone's list."}
+                      </p>
+                      <div className="mt-2.5 grid grid-cols-2 gap-2">
+                        <button onClick={() => setRemoving(null)} className="min-h-11 rounded-xl border border-border bg-card font-semibold text-foreground">
+                          Keep
+                        </button>
+                        <button onClick={() => removeMachine(r)} className="min-h-11 rounded-xl bg-destructive font-semibold text-white">
+                          {r.waiting.length ? "Delete and remove" : "Remove"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {r.target && r.landed && r.landed.id !== r.target.id && (
                     <p className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-sm text-amber-950">
                       {r.landed.before

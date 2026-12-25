@@ -110,15 +110,17 @@ export default function InAppCamera({ onShot, onClose, onUnavailable, last, onDe
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-black text-white">
-      <div className="flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),12px)] pb-2">
+    // Upright: bars above and below the picture. Sideways: the picture takes the
+    // full height and both bars share one column on the right, by the thumb.
+    <div className="fixed inset-0 z-[60] flex flex-col bg-black text-white landscape:grid landscape:grid-cols-[minmax(0,1fr)_auto] landscape:grid-rows-1">
+      <div className="flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),12px)] pb-2 landscape:z-10 landscape:col-start-2 landscape:row-start-1 landscape:mr-[max(env(safe-area-inset-right),12px)] landscape:flex-col landscape:self-start landscape:px-0">
         <button onClick={onClose} className="flex h-10 items-center gap-1 text-[15px] font-semibold" aria-label="Done with the camera">
           <XIcon className="size-5" /> Done
         </button>
         <span className="text-sm opacity-80">{`${count} ${count === 1 ? "photo" : "photos"}`}</span>
       </div>
 
-      <div ref={boxRef} className="relative min-h-0 flex-1 overflow-hidden">
+      <div ref={boxRef} className="relative min-h-0 flex-1 overflow-hidden landscape:col-start-1 landscape:row-start-1">
         <video ref={videoRef} playsInline muted className="absolute inset-0 size-full object-contain" />
         {frame && video && (
           <>
@@ -141,11 +143,11 @@ export default function InAppCamera({ onShot, onClose, onUnavailable, last, onDe
         {flash && <div className="absolute inset-0 bg-white/70" />}
       </div>
 
-      <div className="flex items-center justify-between px-8 pt-4 pb-[max(env(safe-area-inset-bottom),20px)]">
+      <div className="flex items-center justify-between px-8 pt-4 pb-[max(env(safe-area-inset-bottom),20px)] landscape:relative landscape:col-start-2 landscape:row-start-1 landscape:mr-[max(env(safe-area-inset-right),12px)] landscape:ml-3 landscape:justify-center landscape:p-0">
         <button
           onClick={() => last && setReview(true)}
           disabled={!last}
-          className="size-14 overflow-hidden rounded-lg border border-white/40 bg-white/10"
+          className="size-14 overflow-hidden rounded-lg border border-white/40 bg-white/10 landscape:absolute landscape:bottom-[max(env(safe-area-inset-bottom),12px)] landscape:left-1/2 landscape:-translate-x-1/2"
           aria-label="See the last photo"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -157,14 +159,14 @@ export default function InAppCamera({ onShot, onClose, onUnavailable, last, onDe
           aria-label="Take photo"
           className="size-[74px] rounded-full border-4 border-white bg-white shadow-[inset_0_0_0_3px_black] active:scale-95 disabled:opacity-50"
         />
-        <span className="size-14" />
+        <span className="size-14 landscape:hidden" />
       </div>
 
       {review && last && (
-        <div className="absolute inset-0 z-10 flex flex-col bg-black/95 p-4 pt-[max(env(safe-area-inset-top),16px)]">
+        <div className="absolute inset-0 z-10 flex flex-col bg-black/95 p-4 pt-[max(env(safe-area-inset-top),16px)] landscape:flex-row landscape:p-0 landscape:pr-[max(env(safe-area-inset-right),12px)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={last.url} alt="Last photo" className="min-h-0 flex-1 object-contain" />
-          <div className="mt-4 grid grid-cols-2 gap-3 pb-[env(safe-area-inset-bottom)]">
+          <img src={last.url} alt="Last photo" className="min-h-0 flex-1 object-contain landscape:h-full landscape:min-w-0" />
+          <div className="mt-4 grid grid-cols-2 gap-3 pb-[env(safe-area-inset-bottom)] landscape:mt-0 landscape:ml-3 landscape:w-32 landscape:grid-cols-1 landscape:content-center landscape:pb-0">
             <button onClick={() => setReview(false)} className="h-12 rounded-xl bg-white font-semibold text-black">
               Keep
             </button>
