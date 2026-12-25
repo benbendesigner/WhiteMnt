@@ -139,3 +139,69 @@ model ListingEvent {
   @@index([type, createdAt])
   @@index([visitorId, createdAt])
 }
+
+/// A shop that may buy or sell machines: the prospect list behind admin > Leads.
+/// Loaded by CSV import. The rows never go in the repo, which is public.
+model Lead {
+  id               Int        @id @default(autoincrement())
+  /// Stable id from the spreadsheet, so importing again updates instead of duplicating.
+  key              String     @unique
+  /// harness | panel | ems | dist | inhouse (see src/lib/leads.ts)
+  kind             String
+  name             String
+  city             String
+  state            String
+  type             String     @default("")
+  makes            String     @default("")
+  employees        String     @default("Unknown")
+  employeesSource  String     @default("")
+  industries       String[]
+  industriesSource String     @default("")
+  certifications   String[]
+  equipment        String     @default("")
+  growthSigns      String     @default("")
+  /// open | site | dir | closed | un
+  checkStatus      String     @default("un")
+  checkNote        String     @default("")
+  checkedOn        DateTime?  @db.Date
+  /// 0 = not read, 1 = its own site, 2 = news and trade pages
+  siteRead         Int        @default(0)
+  source           String     @default("")
+  /// Town center, not the street address
+  lat              Float?
+  lon              Float?
+  status           LeadStatus @default(NOT_CONTACTED)
+  notes            String     @default("")
+  outreachAt       DateTime?
+  outreachBy       String?
+  createdAt        DateTime   @default(now())
+}
+
+/// A business closing or selling off machinery: the "Closing" tab in admin > Leads.
+/// Loaded from a CSV download of the auction sheet, one row per seller.
+model ClosingBusiness {
+  id         Int        @id @default(autoincrement())
+  /// The sheet's Seller text, so importing again updates instead of duplicating.
+  key        String     @unique
+  name       String
+  auctioneer String     @default("")
+  location   String     @default("")
+  /// As written in the sheet, e.g. "Jan 20, 2027, 9 AM ET"
+  closes     String     @default("")
+  /// The date found in that text, for sorting
+  closesOn   DateTime?  @db.Date
+  /// ClosingMachine[] (see src/lib/closing.ts)
+  machines   Json
+  importedAt DateTime   @default(now())
+  status     LeadStatus @default(NOT_CONTACTED)
+  notes      String     @default("")
+  outreachAt DateTime?
+  outreachBy String?
+}
+
+enum LeadStatus {
+  NOT_CONTACTED
+  CONTACTED
+  REPLIED
+  NOT_A_FIT
+}
