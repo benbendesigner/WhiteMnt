@@ -4,7 +4,7 @@ import { getSiteTotals, getTopRegions, getZeroResultSearches } from "@/lib/track
 import { regionLabel } from "@/lib/regions";
 import { SITE_NAME } from "@/lib/constants";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.cpwireequipment.com").replace(/\/$/, "");
+import { SITE_URL } from "@/lib/site-url";
 
 /** Who gets the daily summary. DAILY_SUMMARY_TO can hold several addresses, comma-separated. */
 function recipients() {
