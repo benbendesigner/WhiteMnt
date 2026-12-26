@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import MachineForm from "@/components/admin/MachineForm";
 import { getFormSuggestions } from "@/actions/suggestions";
 import { serializeMachine } from "@/types";
+import ListingLink from "@/components/admin/ListingLink";
+import { publicListingUrl } from "@/lib/site-url";
 
 export default async function EditMachinePage({
   params,
@@ -26,9 +28,10 @@ export default async function EditMachinePage({
 
   return (
     <div className="max-w-3xl">
-      <h1 className="mb-6 text-xl font-bold tracking-tight text-foreground">
+      <h1 className="mb-4 text-xl font-bold tracking-tight text-foreground">
         Edit: {machine.title}
       </h1>
+      <ListingLink url={publicListingUrl(machine.slug)} status={machine.status} />
       <MachineForm machine={serializeMachine(machine)} suggestions={suggestions} moveTargets={others} />
     </div>
   );
